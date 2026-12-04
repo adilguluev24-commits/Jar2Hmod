@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jar2Hmod — Starling Converter</title>
+<script src="https://cloudflare.com"></script>
+<style>
+  body { background: #111612; color: #e2f5e6; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+  .card { background: #1a241c; border: 2px solid #2ecc71; border-radius: 18px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 0 25px rgba(46, 204, 113, 0.2); text-align: center; }
+  h1 { color: #2ecc71; margin: 0 0 8px; font-size: 24px; }
+  p { color: #9ab8a1; font-size: 14px; margin: 0 0 20px; }
+  .btn { background: #2ecc71; color: #0a140d; border: none; padding: 14px 20px; font-size: 16px; font-weight: bold; border-radius: 12px; width: 100%; cursor: pointer; display: block; box-sizing: border-box; transition: 0.2s; }
+  .btn:active { transform: scale(0.97); }
+  .btn-dl { background: #3498db; color: #fff; margin-top: 12px; display: none; }
+  #log { background: #0d120e; border-radius: 10px; padding: 12px; margin-top: 16px; font-family: monospace; font-size: 12px; text-align: left; max-height: 180px; overflow-y: auto; color: #7bed9f; display: none; white-space: pre-wrap; }
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>⚡ Jar2Hmod</h1>
+  <p>Авто-конвертер Java модов (.jar) в формат Starling / Horizon (.hmod)</p>
+  <label class="btn" for="jarInput">📂 Выбрать Java-мод (.jar)</label>
+  <input type="file" id="jarInput" accept=".jar,.zip">
+  <div id="log"></div>
+  <a id="downloadBtn" class="btn btn-dl">⬇️ Скачать готовый .hmod</a>
+</div>
+
+<script>
+const logEl = document.getElementById('log');
+const dlBtn = document.getElementById('downloadBtn');
+
+function log(msg) {
+  logEl.style.display = 'block';
+  logEl.textContent += msg + '\n';
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+document.getElementById('jarInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  logEl.textContent = '';
+  dlBtn.style.display = 'none';
+  log('📦 Открываю: ' + file.name);
+
+  try {
+    const zip = await JSZip.loadAsync(file);
+    const outZip = new JSZip();
+
+    let modId = file.name.replace(/\.jar$/i, '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    let modName = modId;
+    let modVersion = "1.0.0";
+    let modDesc = "Converted for Starling";
+    let iconPath = null;
+
+    if (zip.file("fabric.mod.json")) {
+      log('🔍 Найден Fabric манифест...');
+      const meta = JSON.parse(await zip.file("fabric.mod.json").async("string"));
+      if (meta.id) modId = meta.id.replace(/[^a-z0-9_]/g, '_');
+      if (meta.name) modName = meta.name;
+      if (meta.version) modVersion = meta.version;
+      if (meta.description) modDesc = meta.description.replace(/"/g, "'");
+      if (meta.icon) iconPath = meta.icon;
+    }
+
+    const namespaces = new Set();
+    const foundItems = new Set();
+    let copiedFiles = 0;
+
+    for (const [path, entry] of Object.entries(zip.files)) {
+      if (entry.dir) continue;
+
+      if (path.startsWith("assets/") || path.startsWith("data/")) {
+        const parts = path.split('/');
+        if (parts.length > 2 && parts[1] !== "minecraft") namespaces.add(parts[1]);
+        outZip.file(path, await entry.async("uint8array"));
+        copiedFiles++;
+
+        if (path.includes("/textures/item/") && path.endsWith(".png")) {
+          foundItems.add(parts[parts.length - 1].replace(".png", ""));
+        }
+      } else if (path.endsWith(".class")) {
+        const bytes = await entry.async("uint8array");
+        const text = new TextDecoder("latin1").decode(bytes);
+        const matches = text.match(/[a-z0-9_]{3,25}/g) || [];
+        for (const m of matches) {
+          if (m.includes("sword") || m.includes("ingot") || m.includes("ore") || m.includes("food") || m.includes("apple")) {
+            foundItems.add(m);
+          }
+        }
+      }
+    }
+
+    if (iconPath && zip.file(iconPath)) {
+      outZip.file("icon.png", await zip.file(iconPath).async("uint8array"));
+      log('🖼️ Иконка мода перенесена');
+    }
+
+    const nsList = namespaces.size ? Array.from(namespaces).map(n => `"${n}"`).join(", ") : `"${modId}"`;
+    const itemsToml = Array.from(foundItems).slice(0, 60).map(id => `[[items]]\nid = "${modId}:${id}"`).join("\n\n");
+
+    const manifest = `[mod]
+id = "${modId}"
+name = "${modName}"
+version = "${modVersion}"
+description = "${modDesc}"
+namespaces = [${nsList}]
+
+${itemsToml}
+`;
+    outZip.file("horizon-mod.toml", manifest);
+
+    log(`✅ Перенесено файлов (текстуры/модели/рецепты): ${copiedFiles}`);
+    log(`⚔️ Найдено предметов/блоков: ${foundItems.size}`);
+    log('⚙️ Собираю пакет .hmod...');
+
+    const blob = await outZip.generateAsync({ type: "blob", compression: "DEFLATE" });
+    const url = URL.createObjectURL(blob);
+
+    dlBtn.href = url;
+    dlBtn.download = `${modId}.hmod`;
+    dlBtn.style.display = 'block';
+    log(`🎉 Готово! Нажми кнопку ниже, чтобы сохранить ${modId}.hmod`);
+  } catch (err) {
+    log('❌ Ошибка: ' + err.message);
+  }
+});
+</script>
+</body>
+</html>
