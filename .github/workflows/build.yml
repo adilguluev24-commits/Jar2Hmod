@@ -10,16 +10,17 @@ jobs:
           mkdir -p app/src/main/assets app/src/main/java/com/jar2hmod out/classes out/dex
           cp Jar2Hmod_App.html app/src/main/assets/index.html
           python3 -c '
-          p = "android:"
+          a = chr(97) + "ndroid"
+          p = a + ":"
           xml = f"""<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com" package="com.jar2hmod" {p}versionCode="1" {p}versionName="1.0">
+          <manifest xmlns:{a}="http://schemas.{a}.com/apk/res/{a}" package="com.jar2hmod" {p}versionCode="1" {p}versionName="1.0">
             <uses-sdk {p}minSdkVersion="24" {p}targetSdkVersion="34" />
-            <uses-permission {p}name="android.permission.INTERNET" />
-            <application {p}label="Jar2Hmod" {p}theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            <uses-permission {p}name="{a}.permission.INTERNET" />
+            <application {p}label="Jar2Hmod" {p}theme="@{a}:style/Theme.NoTitleBar.Fullscreen">
               <activity {p}name=".MainActivity" {p}exported="true">
                 <intent-filter>
-                  <action {p}name="android.intent.action.MAIN" />
-                  <category {p}name="android.intent.category.LAUNCHER" />
+                  <action {p}name="{a}.intent.action.MAIN" />
+                  <category {p}name="{a}.intent.category.LAUNCHER" />
                 </intent-filter>
               </activity>
             </application>
