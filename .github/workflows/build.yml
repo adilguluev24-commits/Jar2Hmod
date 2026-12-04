@@ -9,24 +9,23 @@ jobs:
         run: |
           mkdir -p app/src/main/assets app/src/main/java/com/jar2hmod out/classes out/dex
           cp Jar2Hmod_App.html app/src/main/assets/index.html
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com"
-              package="com.jar2hmod"
-              android:versionCode="1"
-              android:versionName="1.0">
-              <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
-              <uses-permission android:name="android.permission.INTERNET" />
-              <application android:label="Jar2Hmod" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
-                  <activity android:name=".MainActivity" android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+          python3 -c '
+          p = "android:"
+          xml = f"""<?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://android.com" package="com.jar2hmod" {p}versionCode="1" {p}versionName="1.0">
+            <uses-sdk {p}minSdkVersion="24" {p}targetSdkVersion="34" />
+            <uses-permission {p}name="android.permission.INTERNET" />
+            <application {p}label="Jar2Hmod" {p}theme="@android:style/Theme.NoTitleBar.Fullscreen">
+              <activity {p}name=".MainActivity" {p}exported="true">
+                <intent-filter>
+                  <action {p}name="android.intent.action.MAIN" />
+                  <category {p}name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>"""
+          open("app/src/main/AndroidManifest.xml", "w").write(xml)
+          '
           cat << 'EOF' > app/src/main/java/com/jar2hmod/MainActivity.java
           package com.jar2hmod;
           import android.app.Activity;
