@@ -1,340 +1,83 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Jar2Hmod Converter</title>
-  <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body {
-      margin: 0; padding: 16px; background: #0f1115; color: #e6edf3;
-      display: flex; flex-direction: column; min-height: 100vh;
-    }
-    .card {
-      background: #161b22; border: 1px solid #30363d; border-radius: 16px;
-      padding: 20px; max-width: 540px; width: 100%; margin: auto;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-    }
-    h1 { font-size: 22px; margin: 0 0 6px; color: #ff7b72; display: flex; align-items: center; gap: 8px; }
-    p.sub { margin: 0 0 18px; font-size: 13px; color: #8b949e; }
-    .pick-btn {
-      width: 100%; border: 2px dashed #ff7b72; border-radius: 12px; padding: 26px 16px;
-      text-align: center; cursor: pointer; background: #0d1117; color: #e6edf3;
-      transition: 0.2s; display: block;
-    }
-    .pick-btn:active { background: #1c1517; transform: scale(0.99); }
-    .btn {
-      width: 100%; padding: 14px; border: none; border-radius: 12px;
-      font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 14px;
-      background: #238636; color: #fff; transition: 0.2s;
-    }
-    .btn:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
-    .btn-save { background: #da3633; display: none; }
-    .log {
-      margin-top: 14px; background: #0d1117; border: 1px solid #30363d;
-      border-radius: 10px; padding: 12px; font-family: monospace; font-size: 12px;
-      max-height: 210px; overflow-y: auto; white-space: pre-wrap; color: #7ee787;
-    }
-    .badge {
-      display: inline-block; padding: 2px 8px; border-radius: 99px;
-      font-size: 11px; background: #21262d; color: #ffa657; margin-left: auto;
-    }
-  </style>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jar2Hmod</title>
+<style>
+:root{--bg:#0b0c10;--card:#14171f;--border:#262b38;--text:#f8fafc;--muted:#94a3b8;--accent:#ff5722;--green:#10b981}
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{margin:0;padding:18px;background:var(--bg);color:var(--text);display:flex;flex-direction:column;min-height:100vh}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
+.badge{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#ff6b35,#ff3d00);display:flex;align-items:center;justify-content:center;font-size:14px}
+.tag{font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:rgba(255,87,34,.15);color:#ff8a65;border:1px solid rgba(255,87,34,.3)}
+.drop{position:relative;background:var(--card);border:1.5px dashed var(--accent);border-radius:20px;padding:30px 16px;text-align:center;cursor:pointer;display:block}
+.drop input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.plus{width:48px;height:48px;margin:0 auto 10px;border-radius:14px;background:rgba(255,87,34,.15);color:var(--accent);font-size:26px;font-weight:700;line-height:48px}
+.box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600}
+.btn{width:100%;padding:15px;border:none;border-radius:16px;font-size:15px;font-weight:700;margin-top:14px;background:linear-gradient(135deg,#ff6b35,#ff3d00);color:#fff}
+.btn:disabled{background:#1c202b;color:#525b70}
+.btn-save{background:var(--green);display:none}
+.log{margin-top:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;font-size:12px;color:#cbd5e1;white-space:pre-wrap;line-height:1.5}
+</style>
 </head>
 <body>
-  <div class="card">
-    <h1>Jar2Hmod <span class="badge">Horizon 26.3</span></h1>
-    <p class="sub">Конвертер модов (.jar → .hmod) для Horizon на Android.</p>
-
-    <input type="file" id="fileInput" style="position:fixed; top:-1000px; left:-1000px; opacity:0;" />
-    <button type="button" class="pick-btn" id="pickBtn">
-      <div id="fileLabel" style="font-size:15px; font-weight:600;">Нажми, чтобы выбрать .jar мод</div>
-      <div style="font-size:12px; color:#8b949e; margin-top:6px;">Откроется проводник Android</div>
-    </button>
-
-    <button type="button" class="btn" id="convertBtn" disabled>Конвертировать в .hmod</button>
-    <button type="button" class="btn btn-save" id="saveBtn">Сохранить готовый .hmod</button>
-
-    <div class="log" id="logBox">Готов к работе. Нажми на кнопку выше и выбери .jar файл...</div>
-  </div>
-
+<div class="top"><div class="logo"><div class="badge">J→H</div>Jar2Hmod</div><span class="tag">Horizon 26.3</span></div>
+<label class="drop"><input type="file" id="fi"><div class="plus">+</div><div id="fn" style="font-weight:700">Выбрать .jar мод</div><div style="font-size:12px;color:var(--muted);margin-top:4px">Fabric / Forge / NeoForge / Датапак</div></label>
+<div class="box"><span>Авто-фикс путей 1.20.1 → 26.3</span><input type="checkbox" id="fix" checked style="width:20px;height:20px;accent-color:#ff5722"></div>
+<button class="btn" id="cb" disabled>Конвертировать в .hmod</button>
+<button class="btn btn-save" id="sb">Сохранить в Загрузки</button>
+<div class="log" id="lg">Готов к работе. Нажми на оранжевую рамку выше.</div>
 <script>
-const logBox = document.getElementById('logBox');
-const fileInput = document.getElementById('fileInput');
-const pickBtn = document.getElementById('pickBtn');
-const fileLabel = document.getElementById('fileLabel');
-const convertBtn = document.getElementById('convertBtn');
-const saveBtn = document.getElementById('saveBtn');
-
-let selectedBuffer = null;
-let selectedName = '';
-let outputBlob = null;
-let outputFileName = 'converted_mod.hmod';
-
-function log(msg) {
-  logBox.textContent += '\n' + msg;
-  logBox.scrollTop = logBox.scrollHeight;
+const fi=document.getElementById('fi'),fn=document.getElementById('fn'),cb=document.getElementById('cb'),sb=document.getElementById('sb'),lg=document.getElementById('lg');
+let buf=null,name='',outUrl='',outName='mod.hmod';
+const CRC=(()=>{let c,t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t.push(c>>>0)}return t})();
+const crc32=b=>{let c=-1;for(let i=0;i<b.length;i++)c=(c>>>8)^CRC[(c^b[i])&255];return(c^-1)>>>0};
+async function unzip(ab){
+  const v=new DataView(ab),b=new Uint8Array(ab),td=new TextDecoder(),res=[];let eo=-1;
+  for(let i=b.length-22;i>=Math.max(0,b.length-65558);i--)if(v.getUint32(i,1)===0x06054b50){eo=i;break}
+  if(eo<0)throw new Error('Не ZIP/JAR архив');
+  let tot=v.getUint16(eo+10,1),cd=v.getUint32(eo+16,1);
+  for(let i=0;i<tot;i++){
+    if(v.getUint32(cd,1)!==0x02014b50)break;
+    let m=v.getUint16(cd+10,1),cs=v.getUint32(cd+20,1),nl=v.getUint16(cd+28,1),el=v.getUint16(cd+30,1),cl=v.getUint16(cd+32,1),lh=v.getUint32(cd+42,1);
+    let nm=td.decode(b.slice(cd+46,cd+46+nl)),ds=lh+30+v.getUint16(lh+26,1)+v.getUint16(lh+28,1),raw=b.slice(ds,ds+cs),d=null;
+    if(!nm.endsWith('/')){if(m===0)d=raw;else if(m===8){const s=new DecompressionStream('deflate-raw'),w=s.writable.getWriter();w.write(raw);w.close();d=new Uint8Array(await new Response(s.readable).arrayBuffer())}}
+    res.push({name:nm,data:d});cd+=46+nl+el+cl;
+  }return res;
 }
-
-// Нажатие на выбор файла: пробуем нативный мост Android, иначе стандартный input
-pickBtn.addEventListener('click', () => {
-  if (window.AndroidBridge && typeof window.AndroidBridge.pickFile === 'function') {
-    log('Открываю проводник Android...');
-    window.AndroidBridge.pickFile();
-  } else {
-    fileInput.value = '';
-    fileInput.click();
+function zip(files){
+  const te=new TextEncoder(),lp=[],cp=[];let off=0;
+  for(const f of files){
+    const nb=te.encode(f.name),d=f.data instanceof Uint8Array?f.data:te.encode(f.data),c=crc32(d);
+    const l=new ArrayBuffer(30),lv=new DataView(l);lv.setUint32(0,0x04034b50,1);lv.setUint16(4,20,1);lv.setUint32(14,c,1);lv.setUint32(18,d.length,1);lv.setUint32(22,d.length,1);lv.setUint16(26,nb.length,1);
+    lp.push(new Uint8Array(l),nb,d);
+    const h=new ArrayBuffer(46),hv=new DataView(h);hv.setUint32(0,0x02014b50,1);hv.setUint16(4,20,1);hv.setUint16(6,20,1);hv.setUint32(16,c,1);hv.setUint32(20,d.length,1);hv.setUint32(24,d.length,1);hv.setUint16(28,nb.length,1);hv.setUint32(42,off,1);
+    cp.push(new Uint8Array(h),nb);off+=30+nb.length+d.length;
   }
-});
-
-// Колбэк из AndroidBridge после выбора файла в системном проводнике
-window.onAndroidFilePicked = function(fileName, base64Data) {
-  try {
-    const binaryString = atob(base64Data);
-    const len = binaryString.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-    selectedBuffer = bytes.buffer;
-    selectedName = fileName || 'mod.jar';
-    fileLabel.textContent = 'Выбран: ' + selectedName;
-    convertBtn.disabled = false;
-    saveBtn.style.display = 'none';
-    logBox.textContent = 'Файл загружен (' + (bytes.length / 1024).toFixed(1) + ' КБ): ' + selectedName + '\nНажми «Конвертировать в .hmod».';
-  } catch (e) {
-    log('Ошибка чтения файла из Android: ' + e.message);
-  }
-};
-
-fileInput.addEventListener('change', async (e) => {
-  if (e.target.files && e.target.files[0]) {
-    const f = e.target.files[0];
-    selectedName = f.name;
-    selectedBuffer = await f.arrayBuffer();
-    fileLabel.textContent = 'Выбран: ' + selectedName;
-    convertBtn.disabled = false;
-    saveBtn.style.display = 'none';
-    logBox.textContent = 'Файл загружен (' + (f.size / 1024).toFixed(1) + ' КБ). Нажми «Конвертировать».';
-  }
-});
-
-const CRC_TABLE = (() => {
-  let c, table = [];
-  for (let n = 0; n < 256; n++) {
-    c = n;
-    for (let k = 0; k < 8; k++) c = ((c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1));
-    table[n] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(buf) {
-  let crc = 0 ^ (-1);
-  for (let i = 0; i < buf.length; i++) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ buf[i]) & 0xFF];
-  return (crc ^ (-1)) >>> 0;
+  const cs=cp.reduce((a,b)=>a+b.length,0),e=new ArrayBuffer(22),ev=new DataView(e);
+  ev.setUint32(0,0x06054b50,1);ev.setUint16(8,files.length,1);ev.setUint16(10,files.length,1);ev.setUint32(12,cs,1);ev.setUint32(16,off,1);
+  return new Blob([...lp,...cp,new Uint8Array(e)]);
 }
-
-async function readZipEntries(arrayBuffer) {
-  const view = new DataView(arrayBuffer);
-  const bytes = new Uint8Array(arrayBuffer);
-  let eocdOffset = -1;
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
-    if (view.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
-  }
-  if (eocdOffset === -1) throw new Error('Файл не является корректным ZIP/JAR архивом');
-
-  const totalEntries = view.getUint16(eocdOffset + 10, true);
-  let cdOffset = view.getUint32(eocdOffset + 16, true);
-  const entries = [];
-  const decoder = new TextDecoder('utf-8');
-
-  for (let i = 0; i < totalEntries; i++) {
-    if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
-    const method = view.getUint16(cdOffset + 10, true);
-    const compSize = view.getUint32(cdOffset + 20, true);
-    const nameLen = view.getUint16(cdOffset + 28, true);
-    const extraLen = view.getUint16(cdOffset + 30, true);
-    const commentLen = view.getUint16(cdOffset + 32, true);
-    const localHeaderOffset = view.getUint32(cdOffset + 42, true);
-
-    const name = decoder.decode(bytes.slice(cdOffset + 46, cdOffset + 46 + nameLen));
-    const lNameLen = view.getUint16(localHeaderOffset + 26, true);
-    const lExtraLen = view.getUint16(localHeaderOffset + 28, true);
-    const dataStart = localHeaderOffset + 30 + lNameLen + lExtraLen;
-    const rawData = bytes.slice(dataStart, dataStart + compSize);
-
-    let data = null;
-    if (!name.endsWith('/')) {
-      if (method === 0) {
-        data = rawData;
-      } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
-        const ds = new DecompressionStream('deflate-raw');
-        const writer = ds.writable.getWriter();
-        writer.write(rawData);
-        writer.close();
-        const resp = new Response(ds.readable);
-        data = new Uint8Array(await resp.arrayBuffer());
+fi.onchange=async e=>{const f=e.target.files[0];if(!f)return;name=f.name;buf=await f.arrayBuffer();fn.textContent=name;cb.disabled=false;sb.style.display='none';lg.textContent='Загружен: '+name+' ('+(buf.byteLength/1024).toFixed(1)+' КБ)'};
+cb.onclick=async()=>{
+  try{
+    cb.disabled=true;const ent=await unzip(buf),out=[];let id=name.replace(/\.(jar|zip)$/i,'').toLowerCase().replace(/[^a-z0-9_]/g,'_'),title=id,fx=0;
+    for(const e of ent){
+      if(!e.data)continue;
+      if(e.name==='fabric.mod.json'){try{const j=JSON.parse(new TextDecoder().decode(e.data));if(j.id)id=j.id.replace(/[^a-z0-9_]/g,'_');if(j.name)title=j.name}catch(_){}}
+      if(e.name.startsWith('assets/')||e.name.startsWith('data/')){
+        let p=e.name;
+        if(document.getElementById('fix').checked){const u=p.replace(/^data\/([^/]+)\/(recipe|loot_table|structure|advancement)s\//,'data/$1/$2/').replace(/^data\/([^/]+)\/tags\/(item|block)s\//,'data/$1/tags/$2/');if(u!==p)fx++;p=u}
+        out.push({name:p,data:e.data});
       }
     }
-    entries.push({ name, data });
-    cdOffset += 46 + nameLen + extraLen + commentLen;
-  }
-  return entries;
-}
-
-function buildZip(files) {
-  const encoder = new TextEncoder();
-  const localParts = [];
-  const centralParts = [];
-  let offset = 0;
-
-  for (const f of files) {
-    const nameBytes = encoder.encode(f.name);
-    const data = f.data instanceof Uint8Array ? f.data : encoder.encode(f.data);
-    const crc = crc32(data);
-
-    const lh = new ArrayBuffer(30);
-    const lv = new DataView(lh);
-    lv.setUint32(0, 0x04034b50, true);
-    lv.setUint16(4, 20, true);
-    lv.setUint16(8, 0, true);
-    lv.setUint32(14, crc, true);
-    lv.setUint32(18, data.length, true);
-    lv.setUint32(22, data.length, true);
-    lv.setUint16(26, nameBytes.length, true);
-
-    localParts.push(new Uint8Array(lh), nameBytes, data);
-
-    const ch = new ArrayBuffer(46);
-    const cv = new DataView(ch);
-    cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 20, true);
-    cv.setUint16(6, 20, true);
-    cv.setUint32(16, crc, true);
-    cv.setUint32(20, data.length, true);
-    cv.setUint32(24, data.length, true);
-    cv.setUint16(28, nameBytes.length, true);
-    cv.setUint32(42, offset, true);
-
-    centralParts.push(new Uint8Array(ch), nameBytes);
-    offset += 30 + nameBytes.length + data.length;
-  }
-
-  const cdSize = centralParts.reduce((s, p) => s + p.length, 0);
-  const eocd = new ArrayBuffer(22);
-  const ev = new DataView(eocd);
-  ev.setUint32(0, 0x06054b50, true);
-  ev.setUint16(8, files.length, true);
-  ev.setUint16(10, files.length, true);
-  ev.setUint32(12, cdSize, true);
-  ev.setUint32(16, offset, true);
-
-  return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/octet-stream' });
-}
-
-convertBtn.addEventListener('click', async () => {
-  if (!selectedBuffer) return;
-  convertBtn.disabled = true;
-  log('Распаковка JAR архива...');
-
-  try {
-    const entries = await readZipEntries(selectedBuffer);
-    log('Найдено файлов внутри: ' + entries.length);
-
-    let modId = selectedName.replace(/\.(jar|zip)$/i, '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
-    let modName = selectedName.replace(/\.(jar|zip)$/i, '');
-    let modVersion = '1.0.0';
-    let modDesc = 'Ported via Jar2Hmod Android';
-    let detectedLoader = 'Unknown';
-    const classNames = [];
-    const outFiles = [];
-
-    for (const entry of entries) {
-      if (!entry.data) continue;
-      if (entry.name === 'fabric.mod.json') {
-        detectedLoader = 'Fabric';
-        try {
-          const meta = JSON.parse(new TextDecoder().decode(entry.data));
-          if (meta.id) modId = meta.id.replace(/[^a-z0-9_]/g, '_');
-          if (meta.name) modName = meta.name;
-if (meta.version) modVersion = String(meta.version);
-if (meta.description) modDesc = String(meta.description);
-} catch () {}
-} else if (entry.name === 'META-INF/mods.toml' || entry.name === 'META-INF/neofoge.mods.toml') {
-detectedLoader = 'Forge/NeoForge';
-const txt = new TextDecoder().decode(entry.data);
-const idM = txt.match(/modId\s*=\s*"'["']/);
-const nameM = txt.match(/displayName\s*=\s*"'["']/);
-if (idM) modId = idM[1].replace(/[^a-z0-9]/g, '_');
-if (nameM) modName = nameM[1];
-}
-if (entry.name.startsWith('assets/') || entry.name.startsWith('data/')) {
-outFiles.push({ name: entry.name, data: entry.data });
-}
-if (entry.name.endsWith('.class')) {
-classNames.push(entry.name.replace(/.class$/, '').replace(///g, '::'));
-}
-}
-log('Загрузчик: ' + detectedLoader + ' | ID: ' + modId);
-log('Перенесено ресурсов (assets/data): ' + outFiles.length);
-log('Найдено Java-классов: ' + classNames.length);
-const toml = [
-'[mod]',
-'id = "' + modId + '"',
-'name = "' + modName.replace(/"/g, '') + '"',
-'version = "' + modVersion.replace(/"/g, '') + '"',
-'description = "' + modDesc.replace(/"/g, '').replace(/\n/g, ' ') + '"',
-'authors = ["Jar2Hmod"]',
-'minecraft_version = "26.3"',
-'',
-'[content]',
-'enabled = true',
-''
-].join('\n');
-outFiles.push({ name: 'horizon-mod.toml', data: toml });
-const rustStub = [
-'// Auto-generated by Jar2Hmod Android',
-'// Source mod: ' + modName + ' (' + detectedLoader + ')',
-'// Detected Java classes:',
-...classNames.slice(0, 40).map(c => '// - ' + c),
-'',
-'#[no_mangle]',
-'pub extern "C" fn horizon_mod_init() {',
-'    println!("[' + modId + '] Loaded via Jar2Hmod bridge");',
-'}',
-''
-].join('\n');
-outFiles.push({ name: 'src/lib.rs', data: rustStub });
-outputBlob = buildZip(outFiles);
-outputFileName = modId + '.hmod';
-saveBtn.textContent = 'Сохранить ' + outputFileName + ' (' + (outputBlob.size / 1024).toFixed(1) + ' КБ)';
-saveBtn.style.display = 'block';
-log('ГОТОВО! Нажми красную кнопку ниже, чтобы сохранить ' + outputFileName);
-} catch (err) {
-log('ОШИБКА: ' + err.message);
-} finally {
-convertBtn.disabled = false;
-}
-});
-saveBtn.addEventListener('click', () => {
-if (!outputBlob) return;
-const reader = new FileReader();
-reader.onloadend = function() {
-const dataUrl = reader.result;
-if (window.AndroidBridge && typeof window.AndroidBridge.saveFile === 'function') {
-const base64 = dataUrl.substring(dataUrl.indexOf(',') + 1);
-window.AndroidBridge.saveFile(base64, outputFileName);
-log('Сохранено в папку Download/' + outputFileName);
-} else {
-const a = document.createElement('a');
-a.href = dataUrl;
-a.download = outputFileName;
-document.body.appendChild(a);
-a.click();
-setTimeout(() => document.body.removeChild(a), 500);
-log('Скачивание ' + outputFileName + ' запущено.');
-}
+    out.push({name:'horizon-mod.toml',data:'[mod]\nid = "'+id+'"\nname = "'+title.replace(/"/g,'')+'"\nversion = "1.0.0"\nminecraft_version = "26.3"\n\n[content]\nenabled = true\n'});
+    const blob=zip(out);outName=id+'.hmod';
+    const r=new FileReader();r.onloadend=()=>{outUrl='data:application/octet-stream;name='+encodeURIComponent(outName)+';base64,'+r.result.split(',')[1];sb.style.display='block';sb.textContent='Сохранить '+outName;lg.textContent='Готово! Ресурсов: '+(out.length-1)+', исправлено путей: '+fx};r.readAsDataURL(blob);
+  }catch(e){lg.textContent='Ошибка: '+e.message}finally{cb.disabled=false}
 };
-reader.readAsDataURL(outputBlob);
-});
+sb.onclick=()=>{const a=document.createElement('a');a.href=outUrl;a.download=outName;a.click();lg.textContent='Сохранено в Download/'+outName};
+</script>
+</body>
+</html>
