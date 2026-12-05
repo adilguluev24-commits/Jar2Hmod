@@ -40,31 +40,62 @@ jobs:
           npx cap init "Jar2Hmod" "com.adil.jar2hmod" --web-dir=www
           npx cap add android
 
-      - name: Configure Android 16 file saver bridge
+      - name: Configure native Android file picker and saver
         run: |
           MAIN_ACT="android/app/src/main/java/com/adil/jar2hmod/MainActivity.java"
           cat << 'EOF' > "$MAIN_ACT"
           package com.adil.jar2hmod;
 
+          import android.app.Activity;
           import android.content.ContentValues;
+          import android.content.Intent;
+          import android.database.Cursor;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
           import android.os.Environment;
           import android.provider.MediaStore;
+          import android.provider.OpenableColumns;
           import android.util.Base64;
           import android.webkit.JavascriptInterface;
           import android.widget.Toast;
+          import androidx.activity.result.ActivityResultLauncher;
+          import androidx.activity.result.contract.ActivityResultContracts;
           import com.getcapacitor.BridgeActivity;
+          import java.io.ByteArrayOutputStream;
           import java.io.File;
           import java.io.FileOutputStream;
+          import java.io.InputStream;
           import java.io.OutputStream;
 
           public class MainActivity extends BridgeActivity {
+              private ActivityResultLauncher<Intent> filePickerLauncher;
+
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+
+                  filePickerLauncher = registerForActivityResult(
+                      new ActivityResultContracts.StartActivityForResult(),
+                      result -> {
+                          if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                              Uri uri = result.getData().getData();
+                              if (uri != null) {
+                                  handlePickedFile(uri);
+                              }
+                          }
+                      }
+                  );
+
                   getBridge().getWebView().addJavascriptInterface(new Object() {
+                      @JavascriptInterface
+                      public void pickFile() {
+                          Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                          intent.addCategory(Intent.CATEGORY_OPENABLE);
+                          intent.setType("*/*");
+                          filePickerLauncher.launch(intent);
+                      }
+
                       @JavascriptInterface
                       public void saveFile(String base64Data, String fileName) {
                           try {
@@ -93,6 +124,32 @@ jobs:
                           }
                       }
                   }, "AndroidBridge");
+              }
+
+              private void handlePickedFile(Uri uri) {
+                  try {
+                      String fileName = "mod.jar";
+                      try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+                          if (cursor != null && cursor.moveToFirst()) {
+                              int idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                              if (idx >= 0) fileName = cursor.getString(idx);
+                          }
+                      }
+                      InputStream is = getContentResolver().openInputStream(uri);
+                      ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                      byte[] chunk = new byte[8192];
+                      int n;
+                      while ((n = is.read(chunk)) != -1) {
+                          buffer.write(chunk, 0, n);
+                      }
+                      is.close();
+                      String base64 = Base64.encodeToString(buffer.toByteArray(), Base64.NO_WRAP);
+                      String safeName = fileName.replace("'", "\\'");
+                      String js = "window.onAndroidFilePicked('" + safeName + "', '" + base64 + "');";
+                      runOnUiThread(() -> getBridge().getWebView().evaluateJavascript(js, null));
+                  } catch (Exception e) {
+                      runOnUiThread(() -> Toast.makeText(getApplicationContext(), "Ошибка чтения файла: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                  }
               }
           }
           EOF
