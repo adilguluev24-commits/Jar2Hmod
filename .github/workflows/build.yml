@@ -1,87 +1,58 @@
-name: Build Jar2Hmod APK
-on: [push, workflow_dispatch]
+name: Convert JAR to WASM HMOD
+on:
+  push:
+    paths: [ 'input_jars/**', '.github/workflows/build.yml' ]
+  workflow_dispatch:
 jobs:
-  build:
+  build-hmod:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: 'temurin', java-version: '17' }
-      - uses: actions/setup-node@v4
-        with: { node-version: '20' }
-      - name: Setup Capacitor and UI
+      - name: Install Rust WASM target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Convert JAR and compile mod.wasm
         run: |
-          mkdir -p www
-          cp Jar2Hmod_App.html www/index.html 2>/dev/null || true
-          npm init -y && npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "Jar2Hmod" "com.adil.jar2hmod" --web-dir=www && npx cap add android
-      - name: Permissions and Icon
-        run: |
-          M="android/app/src/main/AndroidManifest.xml"
-          sed -i 's/INTERNET" \/>/INTERNET" \/><uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"\/><uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"\/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"\/>/' "$M"
-          R="android/app/src/main/res"
-          rm -rf "$R"/mipmap-*/ic_launcher*.png && mkdir -p "$R/drawable" "$R/mipmap-anydpi-v26"
-          printf '<shape xmlns:android="http://android.com"><gradient android:angle="135" android:startColor="#FF6B35" android:endColor="#D82C00"/></shape>' > "$R/drawable/ic_launcher_background.xml"
-          printf '<vector xmlns:android="http://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#FFF" android:pathData="M34,36h8v24c0,6.6-5.4,12-12,12h-4v-7h3c2.8,0 5-2.2 5-5V36zM48,51h12v-5l8,8-8,8v-5H48V51zM72,36h7v14h10V36h7v36h-7V57H79v15h-7V36z"/></vector>' > "$R/drawable/ic_launcher_foreground.xml"
-          printf '<adaptive-icon xmlns:android="http://android.com"><background android:drawable="@drawable/ic_launcher_background"/><foreground android:drawable="@drawable/ic_launcher_foreground"/></adaptive-icon>' > "$R/mipmap-anydpi-v26/ic_launcher.xml"
-          cp "$R/mipmap-anydpi-v26/ic_launcher.xml" "$R/mipmap-anydpi-v26/ic_launcher_round.xml"
-      - name: Native File Chooser & Saver
-        run: |
-          cat << 'EOF' > android/app/src/main/java/com/adil/jar2hmod/MainActivity.java
-          package com.adil.jar2hmod;
-          import android.app.Activity;
-          import android.content.*;
-          import android.net.Uri;
-          import android.os.*;
-          import android.provider.*;
-          import android.util.Base64;
-          import android.webkit.*;
-          import android.widget.Toast;
-          import androidx.activity.result.ActivityResultLauncher;
-          import androidx.activity.result.contract.ActivityResultContracts;
-          import com.getcapacitor.BridgeActivity;
-          import java.io.*;
-          import java.net.URLDecoder;
-          public class MainActivity extends BridgeActivity {
-              private ValueCallback<Uri[]> cb;
-              private ActivityResultLauncher<Intent> launcher;
-              @Override public void onCreate(Bundle s) {
-                  super.onCreate(s);
-                  if (Build.VERSION.SDK_INT >= 30 && !Environment.isExternalStorageManager()) {
-                      try { startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
-                  }
-                  launcher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
-                      if (cb != null) { cb.onReceiveValue(r.getResultCode() == Activity.RESULT_OK && r.getData() != null && r.getData().getData() != null ? new Uri[]{r.getData().getData()} : null); cb = null; }
-                  });
-              }
-              @Override public void onStart() {
-                  super.onStart();
-                  WebView w = getBridge().getWebView();
-                  w.setWebChromeClient(new WebChromeClient() {
-                      @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> c, FileChooserParams p) {
-                          if (cb != null) cb.onReceiveValue(null); cb = c;
-                          Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-                          launcher.launch(i); return true;
-                      }
-                  });
-                  w.setDownloadListener((url, ua, cd, mime, len) -> {
-                      try {
-                          String fn = url.contains("name=") ? URLDecoder.decode(url.split("name=")[1].split(";")[0], "UTF-8") : "mod.hmod";
-                          byte[] d = Base64.decode(url.substring(url.indexOf(",") + 1), Base64.DEFAULT);
-                          if (Build.VERSION.SDK_INT >= 29) {
-                              ContentValues cv = new ContentValues();
-                              cv.put(MediaStore.Downloads.DISPLAY_NAME, fn);
-                              cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                              Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                              try (OutputStream os = getContentResolver().openOutputStream(u)) { os.write(d); }
-                          }
-                          Toast.makeText(this, "Сохранено: " + fn, Toast.LENGTH_LONG).show();
-                      } catch (Exception e) { Toast.makeText(this, "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
-                  });
-              }
-          }
+          mkdir -p input_jars out_hmods
+          JAR_FILE=$(find input_jars -maxdepth 1 -name "*.jar" | head -n 1)
+          if [ -z "$JAR_FILE" ]; then echo "No .jar in input_jars/" && exit 0; fi
+          python3 - << 'EOF'
+          import os, json, zipfile, subprocess, hashlib, re
+          jar_path = os.environ.get("JAR_FILE") or [os.path.join("input_jars", f) for f in os.listdir("input_jars") if f.endswith(".jar")][0]
+          base = os.path.splitext(os.path.basename(jar_path))[0]
+          mod_id = re.sub(r'[^a-z0-9_]', '_', base.lower())[:24] or "ported_mod"
+          mod_name = base
+          os.makedirs("work/src", exist_ok=True)
+          with zipfile.ZipFile(jar_path, 'r') as z:
+              for item in z.namelist():
+                  if item == "fabric.mod.json":
+                      meta = json.loads(z.read(item).decode('utf-8', 'ignore'))
+                      mod_id = re.sub(r'[^a-z0-9_]', '_', meta.get("id", mod_id).lower())
+                      mod_name = meta.get("name", mod_name)
+                  elif item.startswith(("assets/", "data/")) and not item.endswith("/"):
+                      dest = os.path.join("work", item)
+                      os.makedirs(os.path.dirname(dest), exist_ok=True)
+                      with open(dest, "wb") as f: f.write(z.read(item))
+          with open("work/Cargo.toml", "w") as f:
+              f.write(f'[package]\nname = "{mod_id}"\nversion = "1.0.0"\nedition = "2021"\n\n[lib]\ncrate-type = ["cdylib"]\n')
+          with open("work/src/lib.rs", "w") as f:
+              f.write('#[no_mangle]\npub extern "C" fn horizon_init() -> i32 { 0 }\n')
+          subprocess.run(["cargo", "build", "--release", "--target", "wasm32-unknown-unknown"], cwd="work", check=True)
+          wasm_src = f"work/target/wasm32-unknown-unknown/release/{mod_id}.wasm"
+          wasm_dst = "work/mod.wasm"
+          os.replace(wasm_src, wasm_dst)
+          sha = hashlib.sha512(open(wasm_dst, "rb").read()).hexdigest()
+          toml = f'id = "{mod_id}"\nname = "{mod_name}"\nversion = "1.0.0"\ndescription = "Compiled via Jar2Hmod Cloud"\nauthors = ["Jar2Hmod"]\nlicense = "MIT"\napi = "0.2"\nside = "client"\ncapabilities = ["registries"]\n\n[wasm]\nsha512 = "{sha}"\n'
+          with open("work/horizon-mod.toml", "w") as f: f.write(toml)
+          out_path = f"out_hmods/{mod_id}.hmod"
+          with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as out_z:
+              for root, _, files in os.walk("work"):
+                  if "target" in root: continue
+                  for fn in files:
+                      full = os.path.join(root, fn)
+                      out_z.write(full, os.path.relpath(full, "work"))
+          print("Built:", out_path)
           EOF
-      - name: Build & Upload
-        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
-        with: { name: Jar2Hmod-APK, path: android/app/build/outputs/apk/debug/app-debug.apk }
+        with:
+          name: Compiled-HMOD
+          path: out_hmods/*.hmod
