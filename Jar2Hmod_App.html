@@ -4,88 +4,39 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Jar2Hmod</title>
 <style>
-:root{--bg:#0b0c10;--card:#151821;--card2:#1e2230;--border:#272c3d;--text:#f8fafc;--muted:#94a3b8;--accent:#ff5722;--green:#10b981}
-body.light{--bg:#f1f5f9;--card:#ffffff;--card2:#e2e8f0;--border:#cbd5e1;--text:#0f172a;--muted:#64748b}
-*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
-body{margin:0;padding:16px;background:var(--bg);color:var(--text);transition:.2s;min-height:100vh}
-.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
-.ico{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#ff6b35,#ff3d00);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px}
-.ctrls{display:flex;gap:8px}
-.chip{background:var(--card);border:1px solid var(--border);color:var(--text);padding:6px 11px;border-radius:12px;font-size:12px;font-weight:700;cursor:pointer}
-.tabs{display:flex;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:4px;margin-bottom:14px}
-.tab{flex:1;padding:9px;border:none;background:none;color:var(--muted);font-weight:700;font-size:13px;border-radius:10px;cursor:pointer}
-.tab.act{background:var(--accent);color:#fff}
-.drop{position:relative;background:var(--card);border:2px dashed var(--accent);border-radius:20px;padding:28px 16px;text-align:center;display:block;cursor:pointer}
+:root{--bg:#0b0c10;--card:#14171f;--border:#262b38;--text:#f8fafc;--muted:#94a3b8;--accent:#ff5722;--green:#10b981}
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{margin:0;padding:18px;background:var(--bg);color:var(--text);display:flex;flex-direction:column;min-height:100vh}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
+.badge{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#ff6b35,#ff3d00);display:flex;align-items:center;justify-content:center;font-size:14px}
+.tag{font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:rgba(255,87,34,.15);color:#ff8a65;border:1px solid rgba(255,87,34,.3)}
+.drop{position:relative;background:var(--card);border:1.5px dashed var(--accent);border-radius:20px;padding:30px 16px;text-align:center;cursor:pointer;display:block}
 .drop input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
-.plus{width:46px;height:46px;margin:0 auto 8px;border-radius:14px;background:rgba(255,87,34,.15);color:var(--accent);font-size:26px;font-weight:700;line-height:46px}
-.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin-top:12px}
-.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;font-size:14px;font-weight:600}
-.row+.row{border-top:1px solid var(--border)}
-.btn{width:100%;padding:15px;border:none;border-radius:16px;font-size:15px;font-weight:700;margin-top:14px;background:linear-gradient(135deg,#ff6b35,#ff3d00);color:#fff;cursor:pointer}
-.btn:disabled{background:var(--card2);color:var(--muted)}
-.btn-g{background:var(--green);display:none}
-.log{margin-top:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;font-size:12px;color:var(--muted);white-space:pre-wrap;line-height:1.5}
-.hide{display:none}
+.plus{width:48px;height:48px;margin:0 auto 10px;border-radius:14px;background:rgba(255,87,34,.15);color:var(--accent);font-size:26px;font-weight:700;line-height:48px}
+.box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600}
+.btn{width:100%;padding:15px;border:none;border-radius:16px;font-size:15px;font-weight:700;margin-top:14px;background:linear-gradient(135deg,#ff6b35,#ff3d00);color:#fff}
+.btn:disabled{background:#1c202b;color:#525b70}
+.btn-save{background:var(--green);display:none}
+.log{margin-top:12px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;font-size:12px;color:#cbd5e1;white-space:pre-wrap;line-height:1.5}
 </style>
 </head>
 <body>
-<div class="top">
-  <div class="brand"><div class="ico">J→H</div>Jar2Hmod</div>
-  <div class="ctrls">
-    <button class="chip" id="langBtn">RU</button>
-    <button class="chip" id="themeBtn">🌙</button>
-  </div>
-</div>
-<div class="tabs">
-  <button class="tab act" id="t1" data-t="p1">Конвертер</button>
-  <button class="tab" id="t2" data-t="p2">Настройки</button>
-</div>
-<div id="p1">
-  <label class="drop"><input type="file" id="fi"><div class="plus">+</div><div id="fn" style="font-weight:700">Выбрать .jar файл</div><div id="sub" style="font-size:12px;color:var(--muted);margin-top:4px">Fabric / Forge / NeoForge / Датапак</div></label>
-  <div class="card hide" id="info"><div class="row"><span id="lLoader">Загрузчик</span><span id="vLoader">—</span></div><div class="row"><span id="lRes">Ресурсы</span><span id="vRes">0</span></div></div>
-  <button class="btn" id="cb" disabled>Конвертировать в .hmod</button>
-  <button class="btn btn-g" id="sb">Сохранить в Загрузки</button>
-  <div class="log" id="lg">Готов к работе. Нажми на рамку выше.</div>
-</div>
-<div id="p2" class="hide">
-  <div class="card">
-    <div class="row"><span id="oFix">Авто-фикс 1.20.1 → 26.3</span><input type="checkbox" id="fix" checked style="width:20px;height:20px;accent-color:#ff5722"></div>
-    <div class="row"><span id="oRust">Заготовка Rust SDK</span><input type="checkbox" id="rust" checked style="width:20px;height:20px;accent-color:#ff5722"></div>
-    <div class="row"><span id="oTheme">Светлая тема</span><input type="checkbox" id="thChk" style="width:20px;height:20px;accent-color:#ff5722"></div>
-    <div class="row"><span id="oLang">Язык / Language</span><select id="langSel" class="chip"><option value="ru">Русский</option><option value="en">English</option></select></div>
-  </div>
-</div>
+<div class="top"><div class="logo"><div class="badge">J→H</div>Jar2Hmod</div><span class="tag">API 0.2 • 26.3</span></div>
+<label class="drop"><input type="file" id="fi"><div class="plus">+</div><div id="fn" style="font-weight:700">Выбрать .jar мод</div><div style="font-size:12px;color:var(--muted);margin-top:4px">Fabric / Forge / NeoForge / Датапак</div></label>
+<div class="box"><span>Авто-фикс путей 1.20.1 → 26.3</span><input type="checkbox" id="fix" checked style="width:20px;height:20px;accent-color:#ff5722"></div>
+<button class="btn" id="cb" disabled>Конвертировать в .hmod</button>
+<button class="btn btn-save" id="sb">Сохранить в Загрузки</button>
+<div class="log" id="lg">Готов к работе. Нажми на оранжевую рамку выше.</div>
 <script>
-const T={
-  ru:{t1:'Конвертер',t2:'Настройки',pick:'Выбрать .jar файл',sub:'Fabric / Forge / NeoForge / Датапак',lLoader:'Загрузчик',lRes:'Ресурсы',conv:'Конвертировать в .hmod',save:'Сохранить ',ready:'Готов к работе. Нажми на рамку выше.',loaded:'Загружен: ',done:'Готово! Файл собран, исправлено путей: ',saved:'Сохранено в Download/',oFix:'Авто-фикс 1.20.1 → 26.3',oRust:'Заготовка Rust SDK',oTheme:'Светлая тема'},
-  en:{t1:'Converter',t2:'Settings',pick:'Select .jar file',sub:'Fabric / Forge / NeoForge / Datapack',lLoader:'Loader',lRes:'Assets/Data',conv:'Convert to .hmod',save:'Save ',ready:'Ready. Tap the box above to pick a file.',loaded:'Loaded: ',done:'Done! Built package, fixed paths: ',saved:'Saved to Download/',oFix:'Auto-fix 1.20.1 → 26.3',oRust:'Include Rust SDK stub',oTheme:'Light theme'}
-};
-let lang=localStorage.getItem('j2h_lang')||'ru',light=localStorage.getItem('j2h_th')==='1',buf=null,name='',outUrl='',outName='mod.hmod';
-const $=id=>document.getElementById(id);
-function applyUI(){
-  const d=T[lang];$('t1').textContent=d.t1;$('t2').textContent=d.t2;if(!name)$('fn').textContent=d.pick;
-  $('sub').textContent=d.sub;$('lLoader').textContent=d.lLoader;$('lRes').textContent=d.lRes;$('cb').textContent=d.conv;
-  $('oFix').textContent=d.oFix;$('oRust').textContent=d.oRust;$('oTheme').textContent=d.oTheme;
-  $('langBtn').textContent=lang.toUpperCase();$('langSel').value=lang;
-  document.body.classList.toggle('light',light);$('themeBtn').textContent=light?'☀️':'🌙';$('thChk').checked=light;
-  if(!buf)$('lg').textContent=d.ready;
-}
-applyUI();
-const setTheme=v=>{light=v;localStorage.setItem('j2h_th',v?'1':'0');applyUI()};
-const setLang=v=>{lang=v;localStorage.setItem('j2h_lang',v);applyUI()};
-$('themeBtn').onclick=()=>setTheme(!light);$('thChk').onchange=e=>setTheme(e.target.checked);
-$('langBtn').onclick=()=>setLang(lang==='ru'?'en':'ru');$('langSel').onchange=e=>setLang(e.target.value);
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('act'));b.classList.add('act');
-  $('p1').classList.toggle('hide',b.dataset.t!=='p1');$('p2').classList.toggle('hide',b.dataset.t!=='p2');
-});
+const fi=document.getElementById('fi'),fn=document.getElementById('fn'),cb=document.getElementById('cb'),sb=document.getElementById('sb'),lg=document.getElementById('lg');
+let buf=null,name='',outUrl='',outName='mod.hmod';
 const CRC=(()=>{let c,t=[];for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t.push(c>>>0)}return t})();
 const crc32=b=>{let c=-1;for(let i=0;i<b.length;i++)c=(c>>>8)^CRC[(c^b[i])&255];return(c^-1)>>>0};
 async function unzip(ab){
   const v=new DataView(ab),b=new Uint8Array(ab),td=new TextDecoder(),res=[];let eo=-1;
   for(let i=b.length-22;i>=Math.max(0,b.length-65558);i--)if(v.getUint32(i,1)===0x06054b50){eo=i;break}
-  if(eo<0)throw new Error('Invalid ZIP/JAR');
+  if(eo<0)throw new Error('Не ZIP/JAR архив');
   let tot=v.getUint16(eo+10,1),cd=v.getUint32(eo+16,1);
   for(let i=0;i<tot;i++){
     if(v.getUint32(cd,1)!==0x02014b50)break;
@@ -108,30 +59,27 @@ function zip(files){
   ev.setUint32(0,0x06054b50,1);ev.setUint16(8,files.length,1);ev.setUint16(10,files.length,1);ev.setUint32(12,cs,1);ev.setUint32(16,off,1);
   return new Blob([...lp,...cp,new Uint8Array(e)]);
 }
-$('fi').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;name=f.name;buf=await f.arrayBuffer();$('fn').textContent=name;$('cb').disabled=false;$('sb').style.display='none';
+fi.onchange=async e=>{const f=e.target.files[0];if(!f)return;name=f.name;buf=await f.arrayBuffer();fn.textContent=name;cb.disabled=false;sb.style.display='none';lg.textContent='Загружен: '+name+' ('+(buf.byteLength/1024).toFixed(1)+' КБ)'};
+cb.onclick=async()=>{
   try{
-    const ent=await unzip(buf);let ldr='Datapack',rc=0;
-    for(const x of ent){if(x.name==='fabric.mod.json')ldr='Fabric';if(x.name.includes('mods.toml'))ldr='Forge/NeoForge';if(!x.name.endsWith('/')&&(x.name.startsWith('assets/')||x.name.startsWith('data/')))rc++}
-    $('vLoader').textContent=ldr;$('vRes').textContent=rc;$('info').classList.remove('hide');$('lg').textContent=T[lang].loaded+name;
-  }catch(err){$('lg').textContent='Error: '+err.message}
-};
-$('cb').onclick=async()=>{
-  try{
-    $('cb').disabled=true;const ent=await unzip(buf),out=[];let id=name.replace(/\.(jar|zip)$/i,'').toLowerCase().replace(/[^a-z0-9_]/g,'_'),title=id,fx=0;
+    cb.disabled=true;const ent=await unzip(buf),out=[];let id=name.replace(/\.(jar|zip)$/i,'').toLowerCase().replace(/[^a-z0-9_]/g,'_'),title=id,fx=0;
     for(const e of ent){
       if(!e.data)continue;
       if(e.name==='fabric.mod.json'){try{const j=JSON.parse(new TextDecoder().decode(e.data));if(j.id)id=j.id.replace(/[^a-z0-9_]/g,'_');if(j.name)title=j.name}catch(_){}}
-if(e.name.startsWith('assets/')||e.name.startsWith('data/')){
-let p=e.name;
-if($('fix').checked){const u=p.replace(/^data/([^/]+)/(recipe|loot_table|structure|advancement)s//,'data/$1/$2/').replace(/^data/([^/]+)/tags/(item|block)s//,'data/$1/tags/$2/');if(u!==p)fx++;p=u}
-out.push({name:p,data:e.data});
-}
-}
-out.push({name:'horizon-mod.toml',data:'[mod]\nid = "'+id+'"\nname = "'+title.replace(/"/g,'')+'"\nversion = "1.0.0"\nminecraft_version = "26.3"\n\n[content]\nenabled = true\n'});
-if($('rust').checked)out.push({name:'src/lib.rs',data:'#[no_mangle]\npub extern "C" fn horizon_mod_init(){println!("['+id+'] Ready");}\n'});
-const blob=zip(out);outName=id+'.hmod';
-const r=new FileReader();r.onloadend=()=>{outUrl='data:application/octet-stream;name='+encodeURIComponent(outName)+';base64,'+r.result.split(',')[1];$('sb').style.display='block';$('sb').textContent=T[lang].save+outName;$('lg').textContent=T[lang].done+fx};r.readAsDataURL(blob);
-}catch(e){$('lg').textContent='Error: '+e.message}finally{$('cb').disabled=false}
+      if(e.name.startsWith('assets/')||e.name.startsWith('data/')){
+        let p=e.name;
+        if(document.getElementById('fix').checked){const u=p.replace(/^data\/([^/]+)\/(recipe|loot_table|structure|advancement)s\//,'data/$1/$2/').replace(/^data\/([^/]+)\/tags\/(item|block)s\//,'data/$1/tags/$2/');if(u!==p)fx++;p=u}
+        out.push({name:p,data:e.data});
+      }
+    }
+    const cleanTitle=title.replace(/"/g,'');
+    const toml='id = "'+id+'"\nname = "'+cleanTitle+'"\nversion = "1.0.0"\ndescription = "Ported via Jar2Hmod"\nauthors = ["Jar2Hmod"]\napi = "0.2"\nside = "both"\ncapabilities = ["registries"]\n\n[content]\nenabled = true\n';
+    out.push({name:'horizon-mod.toml',data:toml});
+    const blob=zip(out);outName=id+'_v2.hmod';
+    const r=new FileReader();r.onloadend=()=>{outUrl='data:application/octet-stream;name='+encodeURIComponent(outName)+';base64,'+r.result.split(',')[1];sb.style.display='block';sb.textContent='Сохранить '+outName;lg.textContent='Готово! Ресурсов: '+(out.length-1)+', исправлено путей: '+fx};r.readAsDataURL(blob);
+  }catch(e){lg.textContent='Ошибка: '+e.message}finally{cb.disabled=false}
 };
-$('sb').onclick=()=>{const a=document.createElement('a');a.href=outUrl;a.download=outName;a.click();$('lg').textContent=T[lang].saved+outName};
+sb.onclick=()=>{const a=document.createElement('a');a.href=outUrl;a.download=outName;a.click();lg.textContent='Сохранено в Download/'+outName};
+</script>
+</body>
+</html>
