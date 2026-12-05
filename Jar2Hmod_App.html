@@ -1,132 +1,309 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Jar2Hmod — Starling Converter</title>
-<script src="https://cloudflare.com"></script>
-<style>
-  body { background: #111612; color: #e2f5e6; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
-  .card { background: #1a241c; border: 2px solid #2ecc71; border-radius: 18px; padding: 24px; width: 100%; max-width: 420px; box-shadow: 0 0 25px rgba(46, 204, 113, 0.2); text-align: center; }
-  h1 { color: #2ecc71; margin: 0 0 8px; font-size: 24px; }
-  p { color: #9ab8a1; font-size: 14px; margin: 0 0 20px; }
-  .btn { background: #2ecc71; color: #0a140d; border: none; padding: 14px 20px; font-size: 16px; font-weight: bold; border-radius: 12px; width: 100%; cursor: pointer; display: block; box-sizing: border-box; transition: 0.2s; }
-  .btn:active { transform: scale(0.97); }
-  .btn-dl { background: #3498db; color: #fff; margin-top: 12px; display: none; }
-  #log { background: #0d120e; border-radius: 10px; padding: 12px; margin-top: 16px; font-family: monospace; font-size: 12px; text-align: left; max-height: 180px; overflow-y: auto; color: #7bed9f; display: none; white-space: pre-wrap; }
-  input[type="file"] { display: none; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jar2Hmod Converter</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 16px; background: #0f1115; color: #e6edf3;
+      display: flex; flex-direction: column; min-height: 100vh;
+    }
+    .card {
+      background: #161b22; border: 1px solid #30363d; border-radius: 16px;
+      padding: 20px; max-width: 540px; width: 100%; margin: auto;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    h1 { font-size: 22px; margin: 0 0 6px; color: #ff7b72; display: flex; align-items: center; gap: 8px; }
+    p.sub { margin: 0 0 18px; font-size: 13px; color: #8b949e; }
+    .drop-zone {
+      border: 2px dashed #30363d; border-radius: 12px; padding: 28px 16px;
+      text-align: center; cursor: pointer; background: #0d1117; transition: 0.2s; display: block;
+    }
+    .drop-zone:active { border-color: #ff7b72; background: #1c1517; }
+    .drop-zone input { display: none; }
+    .btn {
+      width: 100%; padding: 14px; border: none; border-radius: 12px;
+      font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 14px;
+      background: #238636; color: #fff; transition: 0.2s;
+    }
+    .btn:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
+    .btn-save { background: #da3633; display: none; }
+    .log {
+      margin-top: 14px; background: #0d1117; border: 1px solid #30363d;
+      border-radius: 10px; padding: 12px; font-family: monospace; font-size: 12px;
+      max-height: 210px; overflow-y: auto; white-space: pre-wrap; color: #7ee787;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 99px;
+      font-size: 11px; background: #21262d; color: #ffa657; margin-left: auto;
+    }
+  </style>
 </head>
 <body>
-<div class="card">
-  <h1>⚡ Jar2Hmod</h1>
-  <p>Авто-конвертер Java модов (.jar) в формат Starling / Horizon (.hmod)</p>
-  <label class="btn" for="jarInput">📂 Выбрать Java-мод (.jar)</label>
-  <input type="file" id="jarInput" accept=".jar,.zip">
-  <div id="log"></div>
-  <a id="downloadBtn" class="btn btn-dl">⬇️ Скачать готовый .hmod</a>
-</div>
+  <div class="card">
+    <h1>Jar2Hmod <span class="badge">Horizon 26.3</span></h1>
+    <p class="sub">Конвертер модов (.jar → .hmod) для Horizon на Android.</p>
+
+    <label class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="*/*" />
+      <div id="fileLabel" style="font-size:15px; font-weight:600;">Нажми, чтобы выбрать .jar мод</div>
+      <div style="font-size:12px; color:#8b949e; margin-top:6px;">Fabric / Forge / Quilt моды и ресурспаки</div>
+    </label>
+
+    <button class="btn" id="convertBtn" disabled>Конвертировать в .hmod</button>
+    <button class="btn btn-save" id="saveBtn">Сохранить готовый .hmod</button>
+
+    <div class="log" id="logBox">Готов к работе. Нажми на поле выше и выбери .jar файл...</div>
+  </div>
 
 <script>
-const logEl = document.getElementById('log');
-const dlBtn = document.getElementById('downloadBtn');
+const logBox = document.getElementById('logBox');
+const fileInput = document.getElementById('fileInput');
+const fileLabel = document.getElementById('fileLabel');
+const convertBtn = document.getElementById('convertBtn');
+const saveBtn = document.getElementById('saveBtn');
+
+let selectedFile = null;
+let outputBlob = null;
+let outputFileName = 'converted_mod.hmod';
 
 function log(msg) {
-  logEl.style.display = 'block';
-  logEl.textContent += msg + '\n';
-  logEl.scrollTop = logEl.scrollHeight;
+  logBox.textContent += '\n' + msg;
+  logBox.scrollTop = logBox.scrollHeight;
 }
 
-document.getElementById('jarInput').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files && e.target.files[0]) {
+    selectedFile = e.target.files[0];
+    fileLabel.textContent = 'Выбран: ' + selectedFile.name;
+    convertBtn.disabled = false;
+    saveBtn.style.display = 'none';
+    logBox.textContent = 'Файл загружен (' + (selectedFile.size / 1024).toFixed(1) + ' КБ). Нажми «Конвертировать».';
+  }
+});
 
-  logEl.textContent = '';
-  dlBtn.style.display = 'none';
-  log('📦 Открываю: ' + file.name);
+const CRC_TABLE = (() => {
+  let c, table = [];
+  for (let n = 0; n < 256; n++) {
+    c = n;
+    for (let k = 0; k < 8; k++) c = ((c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1));
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let crc = 0 ^ (-1);
+  for (let i = 0; i < buf.length; i++) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ buf[i]) & 0xFF];
+  return (crc ^ (-1)) >>> 0;
+}
+
+async function readZipEntries(arrayBuffer) {
+  const view = new DataView(arrayBuffer);
+  const bytes = new Uint8Array(arrayBuffer);
+  let eocdOffset = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
+  }
+  if (eocdOffset === -1) throw new Error('Файл не является корректным ZIP/JAR архивом');
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  let cdOffset = view.getUint32(eocdOffset + 16, true);
+  const entries = [];
+  const decoder = new TextDecoder('utf-8');
+
+  for (let i = 0; i < totalEntries; i++) {
+    if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+    const method = view.getUint16(cdOffset + 10, true);
+    const compSize = view.getUint32(cdOffset + 20, true);
+    const nameLen = view.getUint16(cdOffset + 28, true);
+    const extraLen = view.getUint16(cdOffset + 30, true);
+    const commentLen = view.getUint16(cdOffset + 32, true);
+    const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+
+    const name = decoder.decode(bytes.slice(cdOffset + 46, cdOffset + 46 + nameLen));
+    const lNameLen = view.getUint16(localHeaderOffset + 26, true);
+    const lExtraLen = view.getUint16(localHeaderOffset + 28, true);
+    const dataStart = localHeaderOffset + 30 + lNameLen + lExtraLen;
+    const rawData = bytes.slice(dataStart, dataStart + compSize);
+
+    let data = null;
+    if (!name.endsWith('/')) {
+      if (method === 0) {
+        data = rawData;
+      } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+        const ds = new DecompressionStream('deflate-raw');
+        const writer = ds.writable.getWriter();
+        writer.write(rawData);
+        writer.close();
+        const resp = new Response(ds.readable);
+        data = new Uint8Array(await resp.arrayBuffer());
+      }
+    }
+    entries.push({ name, data });
+    cdOffset += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+function buildZip(files) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const f of files) {
+    const nameBytes = encoder.encode(f.name);
+    const data = f.data instanceof Uint8Array ? f.data : encoder.encode(f.data);
+    const crc = crc32(data);
+
+    const lh = new ArrayBuffer(30);
+    const lv = new DataView(lh);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+
+    localParts.push(new Uint8Array(lh), nameBytes, data);
+
+    const ch = new ArrayBuffer(46);
+    const cv = new DataView(ch);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+
+    centralParts.push(new Uint8Array(ch), nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  }
+
+  const cdSize = centralParts.reduce((s, p) => s + p.length, 0);
+  const eocd = new ArrayBuffer(22);
+  const ev = new DataView(eocd);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+
+  return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], { type: 'application/octet-stream' });
+}
+
+convertBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+  convertBtn.disabled = true;
+  log('Распаковка JAR архива...');
 
   try {
-    const zip = await JSZip.loadAsync(file);
-    const outZip = new JSZip();
+    const buf = await selectedFile.arrayBuffer();
+    const entries = await readZipEntries(buf);
+    log('Найдено файлов внутри: ' + entries.length);
 
-    let modId = file.name.replace(/\.jar$/i, '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
-    let modName = modId;
-    let modVersion = "1.0.0";
-    let modDesc = "Converted for Starling";
-    let iconPath = null;
+    let modId = selectedFile.name.replace(/\.(jar|zip)$/i, '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    let modName = selectedFile.name.replace(/\.(jar|zip)$/i, '');
+    let modVersion = '1.0.0';
+    let modDesc = 'Ported via Jar2Hmod Android';
+    let detectedLoader = 'Unknown';
+    const classNames = [];
+    const outFiles = [];
 
-    if (zip.file("fabric.mod.json")) {
-      log('🔍 Найден Fabric манифест...');
-      const meta = JSON.parse(await zip.file("fabric.mod.json").async("string"));
-      if (meta.id) modId = meta.id.replace(/[^a-z0-9_]/g, '_');
-      if (meta.name) modName = meta.name;
-      if (meta.version) modVersion = meta.version;
-      if (meta.description) modDesc = meta.description.replace(/"/g, "'");
-      if (meta.icon) iconPath = meta.icon;
-    }
+    for (const entry of entries) {
+      if (!entry.data) continue;
+      if (entry.name === 'fabric.mod.json') {
+        detectedLoader = 'Fabric';
+        try {
+          const meta = JSON.parse(new TextDecoder().decode(entry.data));
+          if (meta.id) modId = meta.id.replace(/[^a-z0-9_]/g, '_');
+          if (meta.name) modName = meta.name;
+          if (meta.version) modVersion = String(meta.version);
+          if (meta.description) modDesc = String(meta.description);
+        } catch (_) {}
+      } else if (entry.name === 'META-INF/mods.toml' || entry.name === 'META-INF/neofoge.mods.toml') {
+        detectedLoader = 'Forge/NeoForge';
+        const txt = new TextDecoder().decode(entry.data);
+        const idM = txt.match(/modId\s*=\s*["']([^"']+)["']/);
+        const nameM = txt.match(/displayName\s*=\s*["']([^"']+)["']/);
+        if (idM) modId = idM[1].replace(/[^a-z0-9_]/g, '_');
+        if (nameM) modName = nameM[1];
+      }
 
-    const namespaces = new Set();
-    const foundItems = new Set();
-    let copiedFiles = 0;
-
-    for (const [path, entry] of Object.entries(zip.files)) {
-      if (entry.dir) continue;
-
-      if (path.startsWith("assets/") || path.startsWith("data/")) {
-        const parts = path.split('/');
-        if (parts.length > 2 && parts[1] !== "minecraft") namespaces.add(parts[1]);
-        outZip.file(path, await entry.async("uint8array"));
-        copiedFiles++;
-
-        if (path.includes("/textures/item/") && path.endsWith(".png")) {
-          foundItems.add(parts[parts.length - 1].replace(".png", ""));
-        }
-      } else if (path.endsWith(".class")) {
-        const bytes = await entry.async("uint8array");
-        const text = new TextDecoder("latin1").decode(bytes);
-        const matches = text.match(/[a-z0-9_]{3,25}/g) || [];
-        for (const m of matches) {
-          if (m.includes("sword") || m.includes("ingot") || m.includes("ore") || m.includes("food") || m.includes("apple")) {
-            foundItems.add(m);
-          }
-        }
+      if (entry.name.startsWith('assets/') || entry.name.startsWith('data/')) {
+        outFiles.push({ name: entry.name, data: entry.data });
+      }
+      if (entry.name.endsWith('.class')) {
+        classNames.push(entry.name.replace(/\.class$/, '').replace(/\//g, '::'));
       }
     }
 
-    if (iconPath && zip.file(iconPath)) {
-      outZip.file("icon.png", await zip.file(iconPath).async("uint8array"));
-      log('🖼️ Иконка мода перенесена');
-    }
+    log('Загрузчик: ' + detectedLoader + ' | ID: ' + modId);
+    log('Перенесено ресурсов (assets/data): ' + outFiles.length);
+    log('Найдено Java-классов: ' + classNames.length);
 
-    const nsList = namespaces.size ? Array.from(namespaces).map(n => `"${n}"`).join(", ") : `"${modId}"`;
-    const itemsToml = Array.from(foundItems).slice(0, 60).map(id => `[[items]]\nid = "${modId}:${id}"`).join("\n\n");
-
-    const manifest = `[mod]
-id = "${modId}"
-name = "${modName}"
-version = "${modVersion}"
-description = "${modDesc}"
-namespaces = [${nsList}]
-
-${itemsToml}
-`;
-    outZip.file("horizon-mod.toml", manifest);
-
-    log(`✅ Перенесено файлов (текстуры/модели/рецепты): ${copiedFiles}`);
-    log(`⚔️ Найдено предметов/блоков: ${foundItems.size}`);
-    log('⚙️ Собираю пакет .hmod...');
-
-    const blob = await outZip.generateAsync({ type: "blob", compression: "DEFLATE" });
-    const url = URL.createObjectURL(blob);
-
-    dlBtn.href = url;
-    dlBtn.download = `${modId}.hmod`;
-    dlBtn.style.display = 'block';
-    log(`🎉 Готово! Нажми кнопку ниже, чтобы сохранить ${modId}.hmod`);
-  } catch (err) {
-    log('❌ Ошибка: ' + err.message);
-  }
+    const toml = [
+      '[mod]',
+      'id = "' + modId + '"',
+      'name = "' + modName.replace(/"/g, '') + '"',
+      'version = "' + modVersion.replace(/"/g, '') + '"',
+      'description = "' + modDesc.replace(/"/g, '').replace(/\n/g, ' ') + '"',
+      'authors = ["Jar2Hmod"]',
+'minecraft_version = "26.3"',
+'',
+'[content]',
+'enabled = true',
+''
+].join('\n');
+outFiles.push({ name: 'horizon-mod.toml', data: toml });
+const rustStub = [
+'// Auto-generated by Jar2Hmod Android',
+'// Source mod: ' + modName + ' (' + detectedLoader + ')',
+'// Detected Java classes:',
+...classNames.slice(0, 40).map(c => '// - ' + c),
+'',
+'#[no_mangle]',
+'pub extern "C" fn horizon_mod_init() {',
+'    println!("[' + modId + '] Loaded via Jar2Hmod bridge");',
+'}',
+''
+].join('\n');
+outFiles.push({ name: 'src/lib.rs', data: rustStub });
+outputBlob = buildZip(outFiles);
+outputFileName = modId + '.hmod';
+saveBtn.textContent = 'Сохранить ' + outputFileName + ' (' + (outputBlob.size / 1024).toFixed(1) + ' КБ)';
+saveBtn.style.display = 'block';
+log('ГОТОВО! Нажми красную кнопку ниже, чтобы сохранить ' + outputFileName);
+} catch (err) {
+log('ОШИБКА: ' + err.message);
+} finally {
+convertBtn.disabled = false;
+}
 });
-</script>
-</body>
-</html>
+saveBtn.addEventListener('click', () => {
+if (!outputBlob) return;
+const reader = new FileReader();
+reader.onloadend = function() {
+const dataUrl = reader.result;
+if (window.AndroidBridge && typeof window.AndroidBridge.saveFile === 'function') {
+const base64 = dataUrl.substring(dataUrl.indexOf(',') + 1);
+window.AndroidBridge.saveFile(base64, outputFileName);
+log('Сохранено в папку Download/' + outputFileName);
+} else {
+const a = document.createElement('a');
+a.href = dataUrl;
+a.download = outputFileName;
+document.body.appendChild(a);
+a.click();
+setTimeout(() => document.body.removeChild(a), 500);
+log('Скачивание ' + outputFileName + ' запущено.');
+}
+};
+reader.readAsDataURL(outputBlob);
+});
