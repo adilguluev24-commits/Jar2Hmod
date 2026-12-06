@@ -10,8 +10,6 @@ INPUT_DIR = Path("input_jars")
 OUTPUT_DIR = Path("output_hmods")
 TEMP_DIR = Path("temp_build")
 
-HORIZON_VERSION_HASH = "f00125f61f794aaa3d4e950d301f353b35b6ee3d"
-
 PATH_FIXES = {
     "recipes/": "recipe/",
     "loot_tables/": "loot_table/",
@@ -69,13 +67,29 @@ def get_meta(jar_path):
         "description": "", "authors": ["Unknown"], "license": "Unknown", "loader": "unknown",
     }
 
-def extract_resources(jar_path, dest):
+def extract_resources(jar_path, dest, mod_id):
+    """Извлекаем ресурсы и ПЕРЕИМЕНОВЫВАЕМ namespace папок в mod_id"""
     with zipfile.ZipFile(jar_path) as z:
         for name in z.namelist():
             if name.startswith("assets/") or name.startswith("data/"):
-                new_name = name
+                # Разбираем путь: data/crafting_plus/recipe/foo.json
+                parts = name.split("/", 2)
+                if len(parts) < 3:
+                    continue
+                folder_type = parts[0]  # "data" или "assets"
+                namespace = parts[1]    # "crafting_plus" или "minecraft"
+                rest = parts[2]         # "recipe/foo.json"
+                
+                # НЕ трогаем namespace "minecraft" — это ванильные файлы
+                # Переименовываем только namespace мода в mod_id
+                if namespace != "minecraft" and folder_type == "data":
+                    namespace = mod_id
+                
+                # Фиксим пути 1.20.1 -> 26.3
                 for old, new in PATH_FIXES.items():
-                    new_name = new_name.replace("/" + old, "/" + new)
+                    rest = rest.replace(old, new, 1)
+                
+                new_name = f"{folder_type}/{namespace}/{rest}"
                 target = dest / new_name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if not name.endswith("/"):
@@ -89,19 +103,21 @@ def extract_icon(jar_path, dest):
                 return
 
 def build_hmod(meta, jar_path):
-    mod_id = re.sub(r'[^a-z0-9_]', '_', meta["id"].lower())
+    # Используем ОРИГИНАЛЬНЫЙ id из fabric.mod.json
+    mod_id = meta["id"].lower()
+    mod_id = re.sub(r'[^a-z0-9_]', '_', mod_id)
+    
     build_dir = TEMP_DIR / mod_id
     if build_dir.exists():
         shutil.rmtree(build_dir)
     build_dir.mkdir(parents=True)
 
-    extract_resources(jar_path, build_dir)
+    extract_resources(jar_path, build_dir, mod_id)
     extract_icon(jar_path, build_dir)
 
     authors_toml = ", ".join(f'"{a}"' for a in meta["authors"])
     desc_escaped = meta["description"].replace('"', '\\"').replace("\n", " ")
 
-    # Content Mod: БЕЗ секции [wasm]
     toml_content = f'''id = "{mod_id}"
 name = "{meta["name"]}"
 version = "{meta["version"]}"
@@ -132,6 +148,7 @@ def main():
     for jar in jars:
         print(f"\nProcessing: {jar.name}")
         meta = get_meta(jar)
+        print(f"  Mod: {meta['name']} v{meta['version']} (id={meta['id']})")
         build_hmod(meta, jar)
     if TEMP_DIR.exists():
         shutil.rmtree(TEMP_DIR)
