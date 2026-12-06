@@ -17,21 +17,11 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - name: Find JARs
-        id: find
+      - name: Setup Rust (nightly from Horizon toolchain)
         run: |
-          JARS=$(find input_jars -name "*.jar" -type f)
-          if [ -z "$JARS" ]; then
-            echo "No JAR files found in input_jars/"
-            exit 1
-          fi
-          echo "Found JARs:"
-          echo "$JARS"
+          rustup toolchain install nightly-2025-01-15
+          rustup default nightly-2025-01-15
+          rustup target add wasm32-unknown-unknown
 
       - name: Convert JARs to HMOD
         run: python3 convert.py
