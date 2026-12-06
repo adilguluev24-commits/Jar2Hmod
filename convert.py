@@ -13,6 +13,7 @@ TEMP_DIR = Path("temp_build")
 
 HORIZON_VERSION_HASH = "f00125f61f794aaa3d4e950d301f353b35b6ee3d"
 TOOLCHAIN_HASH = "1.99.158cf8f9c35b355199727627d07ae34a4e2846d67"
+MOD_API_REPO = "https://github.com/horizon-rust/horizon-mods"
 
 PATH_FIXES = {
     "recipes/": "recipe/",
@@ -51,7 +52,6 @@ def parse_forge_meta(jar_path):
                 mod_id = re.search(r'modId\s*=\s*"([^"]+)"', content)
                 mod_name = re.search(r'displayName\s*=\s*"([^"]+)"', content)
                 mod_ver = re.search(r'version\s*=\s*"([^"]+)"', content)
-                mod_desc = re.search(r'description\s*=\s*\'\'\'(.+?)\'\'\'', content, re.DOTALL)
                 mod_auth = re.search(r'authors\s*=\s*"([^"]+)"', content)
                 mod_lic = re.search(r'license\s*=\s*"([^"]+)"', content)
                 loader = "neoforge" if "neoforge" in meta_path else "forge"
@@ -59,7 +59,7 @@ def parse_forge_meta(jar_path):
                     "id": mod_id.group(1) if mod_id else "unknown_mod",
                     "name": mod_name.group(1) if mod_name else "Unknown Mod",
                     "version": mod_ver.group(1) if mod_ver else "1.0.0",
-                    "description": (mod_desc.group(1).strip() if mod_desc else ""),
+                    "description": "",
                     "authors": [mod_auth.group(1)] if mod_auth else ["Unknown"],
                     "license": mod_lic.group(1) if mod_lic else "Unknown",
                     "loader": loader,
@@ -67,20 +67,9 @@ def parse_forge_meta(jar_path):
     return None
 
 def get_meta(jar_path):
-    meta = parse_fabric_meta(jar_path)
-    if meta:
-        return meta
-    meta = parse_forge_meta(jar_path)
-    if meta:
-        return meta
-    return {
-        "id": jar_path.stem,
-        "name": jar_path.stem,
-        "version": "1.0.0",
-        "description": "",
-        "authors": ["Unknown"],
-        "license": "Unknown",
-        "loader": "unknown",
+    return parse_fabric_meta(jar_path) or parse_forge_meta(jar_path) or {
+        "id": jar_path.stem, "name": jar_path.stem, "version": "1.0.0",
+        "description": "", "authors": ["Unknown"], "license": "Unknown", "loader": "unknown",
     }
 
 def extract_resources(jar_path, dest):
@@ -92,9 +81,7 @@ def extract_resources(jar_path, dest):
                     new_name = new_name.replace("/" + old, "/" + new)
                 target = dest / new_name
                 target.parent.mkdir(parents=True, exist_ok=True)
-                if name.endswith("/"):
-                    target.mkdir(parents=True, exist_ok=True)
-                else:
+                if not name.endswith("/"):
                     target.write_bytes(z.read(name))
 
 def extract_icon(jar_path, dest):
@@ -109,6 +96,13 @@ def build_wasm(mod_id, dest):
     src_dir = crate_dir / "src"
     src_dir.mkdir(parents=True, exist_ok=True)
 
+    # rust-toolchain.toml — точная версия Rust из эталона
+    (crate_dir / "rust-toolchain.toml").write_text(f'''[toolchain]
+channel = "nightly-2025-01-15"
+targets = ["wasm32-unknown-unknown"]
+''')
+
+    # Cargo.toml с зависимостью от SDK Horizon
     (crate_dir / "Cargo.toml").write_text(f'''[package]
 name = "{mod_id}"
 version = "0.1.0"
@@ -117,61 +111,39 @@ edition = "2021"
 [lib]
 crate-type = ["cdylib"]
 
+[dependencies]
+mod_api = {{ git = "{MOD_API_REPO}" }}
+
 [profile.release]
 opt-level = "s"
 lto = true
 ''')
 
-    # Заглушка с базовыми экспортами
-    (src_dir / "lib.rs").write_text(f'''// Auto-generated stub for {mod_id}
-use std::sync::Mutex;
+    # lib.rs с реальным макросом horizon_mod
+    (src_dir / "lib.rs").write_text(f'''//! Auto-generated stub for {mod_id}
+use mod_api::{{ClientHost, Hooks, RegistrationContext, Registrar}};
+
+pub const ID: &str = "{mod_id}";
 
 #[derive(Default)]
-struct ModState {{
-    initialized: bool,
-}}
+struct StubMod;
 
-#[no_mangle]
-pub extern "C" fn horizon_init() -> i32 {{
-    0
-}}
-
-#[no_mangle]
-pub extern "C" fn horizon_tick() -> i32 {{
-    0
-}}
-
-#[no_mangle]
-pub extern "C" fn horizon_shutdown() -> i32 {{
-    0
-}}
-
-#[no_mangle]
-pub extern "C" fn horizon_register() -> i32 {{
-    0
-}}
-
-#[no_mangle]
-pub extern "C" fn horizon_client_tick_post() -> i32 {{
-    0
-}}
-
-#[no_mangle]
-pub extern "C" fn horizon_render() -> i32 {{
-    0
+#[mod_api::horizon_mod]
+impl Hooks for StubMod {{
+    fn register(&self, _: &mut dyn Registrar, _: &RegistrationContext) {{}}
+    fn client_tick_post(&self, _: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {{}}
 }}
 ''')
 
     result = subprocess.run(
         ["cargo", "build", "--target", "wasm32-unknown-unknown", "--release"],
-        cwd=crate_dir,
-        capture_output=True,
-        text=True,
+        cwd=crate_dir, capture_output=True, text=True,
     )
     if result.returncode != 0:
-        print("RUST BUILD ERROR:")
+        print("=== RUST BUILD ERROR ===")
+        print(result.stdout)
         print(result.stderr)
-        raise RuntimeError("WASM build failed")
+        raise RuntimeError("WASM build failed — SDK mod_api недоступен или API изменился")
 
     wasm_src = crate_dir / "target" / "wasm32-unknown-unknown" / "release" / f"{mod_id}.wasm"
     return wasm_src
@@ -181,71 +153,26 @@ def create_support_files(dest, meta):
 name = "{meta['id']}"
 version = "{meta['version']}"
 edition = "2021"
-
 [lib]
 crate-type = ["cdylib"]
+[dependencies]
+mod_api = {{ git = "{MOD_API_REPO}" }}
 ''')
-
-    (dest / "Cargo.lock").write_text('# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 3\n')
-
+    (dest / "Cargo.lock").write_text('# auto-generated\nversion = 3\n')
     src_dir = dest / "src"
     src_dir.mkdir(parents=True, exist_ok=True)
-    (src_dir / "lib.rs").write_text(f'''// Auto-generated stub for {meta['id']}
-#[no_mangle]
-pub extern "C" fn horizon_init() -> i32 {{ 0 }}
+    (src_dir / "lib.rs").write_text(f'// stub for {meta["id"]}\n')
 
-#[no_mangle]
-pub extern "C" fn horizon_tick() -> i32 {{ 0 }}
-
-#[no_mangle]
-pub extern "C" fn horizon_shutdown() -> i32 {{ 0 }}
-''')
-
-    # uses.json с правильным made_for
     uses_data = {
         "schema": 1,
         "made_for": HORIZON_VERSION_HASH,
         "entries": [
-            {
-                "id": "capability:registries",
-                "hash": "2d511d9adee14cb3f84921d93b664c15"
-            }
+            {"id": "capability:registries", "hash": "2d511d9adee14cb3f84921d93b664c15"}
         ]
     }
     (dest / "uses.json").write_text(json.dumps(uses_data, indent=2))
-
-    (dest / "LICENSE").write_text(f'''MIT License
-
-Copyright (c) {", ".join(meta["authors"])}
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-''')
-
-    (dest / "README.md").write_text(f'''# {meta['name']}
-
-{meta['description']}
-
-- **Version:** {meta['version']}
-- **Authors:** {", ".join(meta["authors"])}
-- **License:** {meta['license']}
-- **Loader:** {meta['loader']}
-''')
+    (dest / "LICENSE").write_text(f"MIT License\nCopyright (c) {', '.join(meta['authors'])}\n")
+    (dest / "README.md").write_text(f"# {meta['name']}\n\n{meta['description']}\n")
 
 def build_hmod(meta, jar_path):
     mod_id = re.sub(r'[^a-z0-9_]', '_', meta["id"].lower())
@@ -262,11 +189,9 @@ def build_hmod(meta, jar_path):
     shutil.copy(wasm_path, build_dir / "mod.wasm")
 
     wasm_hash = sha512_file(build_dir / "mod.wasm")
-
     authors_toml = ", ".join(f'"{a}"' for a in meta["authors"])
     desc_escaped = meta["description"].replace('"', '\\"').replace("\n", " ")
 
-    # horizon-mod.toml БЕЗ made_for (как в эталоне)
     toml_content = f'''id = "{mod_id}"
 name = "{meta["name"]}"
 version = "{meta["version"]}"
@@ -276,14 +201,12 @@ license = "{meta["license"]}"
 api = "0.2"
 side = "client"
 capabilities = ["registries"]
-loader_source = "{meta["loader"]}"
 
 [wasm]
 sha512 = "{wasm_hash}"
 toolchain = "{TOOLCHAIN_HASH}"
 '''
     (build_dir / "horizon-mod.toml").write_text(toml_content)
-
     create_support_files(build_dir, meta)
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -294,9 +217,7 @@ toolchain = "{TOOLCHAIN_HASH}"
                 continue
             for f in files:
                 fp = Path(root) / f
-                arcname = fp.relative_to(build_dir).as_posix()
-                zout.write(fp, arcname)
-
+                zout.write(fp, fp.relative_to(build_dir).as_posix())
     print(f"  ✓ Created: {out_path}")
 
 def main():
@@ -305,13 +226,10 @@ def main():
     if not jars:
         print("No JARs in input_jars/")
         return
-
     for jar in jars:
         print(f"\nProcessing: {jar.name}")
         meta = get_meta(jar)
-        print(f"  Mod: {meta['name']} v{meta['version']} ({meta['loader']})")
         build_hmod(meta, jar)
-
     if TEMP_DIR.exists():
         shutil.rmtree(TEMP_DIR)
     print("\nDone!")
