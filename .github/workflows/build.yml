@@ -1,4 +1,4 @@
-name: Convert JAR to HMOD
+name: Convert JAR to HMOD (Content Mod)
 
 on:
   push:
@@ -17,13 +17,7 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Setup Rust (nightly from Horizon toolchain)
-        run: |
-          rustup toolchain install nightly-2025-01-15
-          rustup default nightly-2025-01-15
-          rustup target add wasm32-unknown-unknown
-
-      - name: Convert JARs to HMOD
+      - name: Convert JARs to Content HMOD
         run: python3 convert.py
 
       - name: Upload HMOD artifacts
