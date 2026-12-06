@@ -1,0 +1,44 @@
+name: Convert JAR to HMOD
+
+on:
+  push:
+    paths:
+      - 'input_jars/**'
+  workflow_dispatch:
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Find JARs
+        id: find
+        run: |
+          JARS=$(find input_jars -name "*.jar" -type f)
+          if [ -z "$JARS" ]; then
+            echo "No JAR files found in input_jars/"
+            exit 1
+          fi
+          echo "Found JARs:"
+          echo "$JARS"
+
+      - name: Convert JARs to HMOD
+        run: python3 convert.py
+
+      - name: Upload HMOD artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Compiled-HMOD
+          path: output_hmods/*.hmod
+          retention-days: 30
