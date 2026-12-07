@@ -15,7 +15,10 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Install cargo-horizon-mod
-        run: cargo install --locked --git https://github.com/horizon-rust/horizon cargo-horizon-mod
+        run: |
+          cargo install --locked cargo-horizon-mod || \
+          cargo install --locked --git https://github.com/arismoko/horizon cargo-horizon-mod || \
+          cargo install --locked --git https://github.com/horizon-rust/horizon cargo-horizon-mod
 
       - name: Create wasm mod project
         run: cargo horizon-mod new logic_test --template wasm
