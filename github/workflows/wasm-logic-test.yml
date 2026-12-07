@@ -1,1 +1,32 @@
+name: WASM logic test
 
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install cargo-horizon-mod
+        run: cargo install --locked --git https://github.com/horizon-rust/horizon cargo-horizon-mod
+
+      - name: Create wasm mod project
+        run: cargo horizon-mod new logic_test --template wasm
+
+      - name: Build wasm mod
+        run: cargo horizon-mod build --wasm
+        working-directory: logic_test
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: logic-test-hmod
+          path: logic_test/target/horizon-mod/*.hmod
+          retention-days: 14
