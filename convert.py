@@ -87,17 +87,31 @@ def detect_namespaces(jar_path):
                         ns.add(n)
     return sorted(ns)
 
-def extract_resources(jar_path, dest):
+def extract_resources(jar_path, dest, mod_id):
     with zipfile.ZipFile(jar_path) as z:
         for name in z.namelist():
-            if name.startswith("assets/") or name.startswith("data/"):
-                new_name = name
-                for old, new in PATH_FIXES.items():
-                    new_name = new_name.replace(old, new)
-                target = dest / new_name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if not name.endswith("/"):
-                    target.write_bytes(z.read(name))
+            if not (name.startswith("assets/") or name.startswith("data/")):
+                continue
+            if name.endswith("/"):
+                continue
+            parts = name.split("/")
+            root, ns = parts[0], parts[1]
+            rest = "/".join(parts[2:])
+            if ns == "minecraft":
+                if root == "data" and parts[2:3] == ["tags"]:
+                    pass
+                elif root == "assets" and parts[2:3] == ["atlases"]:
+                    pass
+                elif root == "data":
+                    ns = mod_id
+                else:
+                    continue
+            new_name = f"{root}/{ns}/{rest}"
+            for old, new in PATH_FIXES.items():
+                new_name = new_name.replace(old, new)
+            target = dest / new_name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(z.read(name))
 
 def build_hmod(meta, jar_path):
     namespaces = detect_namespaces(jar_path)
@@ -110,7 +124,7 @@ def build_hmod(meta, jar_path):
         shutil.rmtree(build_dir)
     build_dir.mkdir(parents=True)
 
-    extract_resources(jar_path, build_dir)
+    extract_resources(jar_path, build_dir, mod_id)
 
     item_dir = build_dir / "data" / mod_id / "horizon" / "item"
     item_dir.mkdir(parents=True, exist_ok=True)
