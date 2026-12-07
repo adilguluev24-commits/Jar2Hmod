@@ -21,7 +21,7 @@ jobs:
           cargo install --locked --git https://github.com/horizon-rust/horizon cargo-horizon-mod
 
       - name: Create wasm mod project
-        run: cargo horizon-mod new logic_test --template wasm
+        run: cargo horizon-mod new logic_test --template wasm --horizon f00125f61f794aaa3d4e950d301f353b35b6ee3d
 
       - name: Build wasm mod
         run: cargo horizon-mod build --wasm
