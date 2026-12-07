@@ -99,13 +99,6 @@ def extract_resources(jar_path, dest):
                 if not name.endswith("/"):
                     target.write_bytes(z.read(name))
 
-def extract_icon(jar_path, dest):
-    with zipfile.ZipFile(jar_path) as z:
-        for name in z.namelist():
-            if name.lower() == "icon.png" or name.lower().endswith("/icon.png"):
-                (dest / "icon.png").write_bytes(z.read(name))
-                return
-
 def build_hmod(meta, jar_path):
     namespaces = detect_namespaces(jar_path)
     mod_id = namespaces[0] if namespaces else meta["id"]
@@ -118,9 +111,7 @@ def build_hmod(meta, jar_path):
     build_dir.mkdir(parents=True)
 
     extract_resources(jar_path, build_dir)
-    extract_icon(jar_path, build_dir)
 
-    # Фиктивный предмет (Content Mod обязан иметь блок или предмет)
     item_dir = build_dir / "data" / mod_id / "horizon" / "item"
     item_dir.mkdir(parents=True, exist_ok=True)
     (item_dir / "token.json").write_text(json.dumps({
@@ -152,7 +143,6 @@ def build_hmod(meta, jar_path):
     lang_path.parent.mkdir(parents=True, exist_ok=True)
     lang_path.write_text(json.dumps(lang, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    # МАНИФЕСТ: ТОЛЬКО разрешённые ключи (без license!)
     version = norm_version(meta["version"])
     lines = [
         f"id = {toml_str(mod_id)}",
@@ -163,9 +153,8 @@ def build_hmod(meta, jar_path):
         'api = "0.2"',
         'side = "both"',
         'capabilities = ["registries"]',
+        f"namespaces = {json.dumps(extra_ns)}",
     ]
-    if extra_ns:
-        lines.append(f"namespaces = {json.dumps(extra_ns)}")
     manifest = "\n".join(lines) + "\n"
     (build_dir / "horizon-mod.toml").write_text(manifest, encoding="utf-8")
     print("=== MANIFEST ===")
