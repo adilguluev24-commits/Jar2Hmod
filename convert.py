@@ -1,6 +1,5 @@
 import os
 import zipfile
-import hashlib
 import json
 import re
 import shutil
@@ -16,13 +15,6 @@ PATH_FIXES = {
     "advancements/": "advancement/",
     "structures/": "structure/",
 }
-
-def sha512_file(path):
-    h = hashlib.sha512()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(8192), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 def parse_fabric_meta(jar_path):
     with zipfile.ZipFile(jar_path) as z:
@@ -67,29 +59,23 @@ def get_meta(jar_path):
         "description": "", "authors": ["Unknown"], "license": "Unknown", "loader": "unknown",
     }
 
-def extract_resources(jar_path, dest, mod_id):
-    """Извлекаем ресурсы и ПЕРЕИМЕНОВЫВАЕМ namespace папок в mod_id"""
+def detect_namespace(jar_path):
+    with zipfile.ZipFile(jar_path) as z:
+        for name in z.namelist():
+            if name.startswith("data/") and name.count("/") >= 2:
+                parts = name.split("/")
+                ns = parts[1]
+                if ns != "minecraft":
+                    return ns
+    return None
+
+def extract_resources(jar_path, dest):
     with zipfile.ZipFile(jar_path) as z:
         for name in z.namelist():
             if name.startswith("assets/") or name.startswith("data/"):
-                # Разбираем путь: data/crafting_plus/recipe/foo.json
-                parts = name.split("/", 2)
-                if len(parts) < 3:
-                    continue
-                folder_type = parts[0]  # "data" или "assets"
-                namespace = parts[1]    # "crafting_plus" или "minecraft"
-                rest = parts[2]         # "recipe/foo.json"
-                
-                # НЕ трогаем namespace "minecraft" — это ванильные файлы
-                # Переименовываем только namespace мода в mod_id
-                if namespace != "minecraft" and folder_type == "data":
-                    namespace = mod_id
-                
-                # Фиксим пути 1.20.1 -> 26.3
+                new_name = name
                 for old, new in PATH_FIXES.items():
-                    rest = rest.replace(old, new, 1)
-                
-                new_name = f"{folder_type}/{namespace}/{rest}"
+                    new_name = new_name.replace("/" + old, "/" + new)
                 target = dest / new_name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if not name.endswith("/"):
@@ -103,17 +89,40 @@ def extract_icon(jar_path, dest):
                 return
 
 def build_hmod(meta, jar_path):
-    # Используем ОРИГИНАЛЬНЫЙ id из fabric.mod.json
-    mod_id = meta["id"].lower()
-    mod_id = re.sub(r'[^a-z0-9_]', '_', mod_id)
+    real_ns = detect_namespace(jar_path)
+    mod_id = real_ns if real_ns else meta["id"]
+    mod_id = re.sub(r'[^a-z0-9_]', '_', mod_id.lower())
     
     build_dir = TEMP_DIR / mod_id
     if build_dir.exists():
         shutil.rmtree(build_dir)
     build_dir.mkdir(parents=True)
 
-    extract_resources(jar_path, build_dir, mod_id)
+    extract_resources(jar_path, build_dir)
     extract_icon(jar_path, build_dir)
+
+    # ФИКТИВНЫЙ ПРЕДМЕТ — чтобы Horizon распознал Content Mod
+    horizon_item_dir = build_dir / "data" / mod_id / "horizon" / "item"
+    horizon_item_dir.mkdir(parents=True, exist_ok=True)
+    (horizon_item_dir / "token.json").write_text(json.dumps({
+        "template": "minecraft:paper",
+        "rarity": "common"
+    }, indent=2))
+
+    # Модель предмета
+    assets_item_dir = build_dir / "assets" / mod_id / "models" / "item"
+    assets_item_dir.mkdir(parents=True, exist_ok=True)
+    (assets_item_dir / "token.json").write_text(json.dumps({
+        "parent": "minecraft:item/generated",
+        "textures": {"layer0": "minecraft:item/paper"}
+    }, indent=2))
+
+    # Название предмета
+    lang_dir = build_dir / "assets" / mod_id / "lang"
+    lang_dir.mkdir(parents=True, exist_ok=True)
+    (lang_dir / "en_us.json").write_text(json.dumps({
+        f"item.{mod_id}.token": "Crafting+ Token"
+    }, indent=2))
 
     authors_toml = ", ".join(f'"{a}"' for a in meta["authors"])
     desc_escaped = meta["description"].replace('"', '\\"').replace("\n", " ")
@@ -125,7 +134,7 @@ description = "{desc_escaped}"
 authors = [{authors_toml}]
 license = "{meta["license"]}"
 api = "0.2"
-side = "client"
+side = "both"
 capabilities = ["registries"]
 '''
     (build_dir / "horizon-mod.toml").write_text(toml_content)
@@ -137,7 +146,7 @@ capabilities = ["registries"]
             for f in files:
                 fp = Path(root) / f
                 zout.write(fp, fp.relative_to(build_dir).as_posix())
-    print(f"  ✓ Created Content Mod: {out_path}")
+    print(f"  ✓ Created Content Mod: {out_path} (id={mod_id})")
 
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
