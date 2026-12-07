@@ -108,13 +108,23 @@ def build_hmod(meta, jar_path):
         "template": "minecraft:paper",
         "rarity": "common"
     }, indent=2))
-
-    # Модель предмета
+    
+    # Модель предмета (старый формат)
     assets_item_dir = build_dir / "assets" / mod_id / "models" / "item"
     assets_item_dir.mkdir(parents=True, exist_ok=True)
     (assets_item_dir / "token.json").write_text(json.dumps({
         "parent": "minecraft:item/generated",
         "textures": {"layer0": "minecraft:item/paper"}
+    }, indent=2))
+
+    # Item model definition (новый формат Horizon 26.3)
+    items_dir = build_dir / "assets" / mod_id / "items"
+    items_dir.mkdir(parents=True, exist_ok=True)
+    (items_dir / "token.json").write_text(json.dumps({
+        "model": {
+            "type": "minecraft:model",
+            "model": f"{mod_id}:item/token"
+        }
     }, indent=2))
 
     # Название предмета
