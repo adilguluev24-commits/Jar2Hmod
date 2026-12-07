@@ -106,6 +106,11 @@ def extract_resources(jar_path, dest, mod_id):
                     ns = mod_id
                 else:
                     continue
+            elif ns in ("c", "neoforge"):
+                if root == "data" and parts[2:3] == ["tags"]:
+                    pass
+                else:
+                    continue
             new_name = f"{root}/{ns}/{rest}"
             for old, new in PATH_FIXES.items():
                 new_name = new_name.replace(old, new)
