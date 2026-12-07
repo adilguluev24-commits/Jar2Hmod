@@ -10,11 +10,35 @@ OUTPUT_DIR = Path("output_hmods")
 TEMP_DIR = Path("temp_build")
 
 PATH_FIXES = {
-    "recipes/": "recipe/",
-    "loot_tables/": "loot_table/",
-    "advancements/": "advancement/",
-    "structures/": "structure/",
+    "/recipes/": "/recipe/",
+    "/loot_tables/": "/loot_table/",
+    "/advancements/": "/advancement/",
+    "/structures/": "/structure/",
+    "/tags/items/": "/tags/item/",
+    "/tags/blocks/": "/tags/block/",
+    "/tags/functions/": "/tags/function/",
+    "/tags/entity_types/": "/tags/entity_type/",
 }
+
+def toml_str(s):
+    return json.dumps(str(s), ensure_ascii=True)
+
+def norm_version(v):
+    nums = re.findall(r"\d+", str(v))
+    nums = (nums + ["0", "0", "0"])[:3]
+    return ".".join(nums)
+
+def norm_authors(a):
+    out = []
+    if isinstance(a, list):
+        for x in a:
+            if isinstance(x, str):
+                out.append(x)
+            elif isinstance(x, dict):
+                out.append(x.get("name", "Unknown"))
+    elif isinstance(a, str):
+        out.append(a)
+    return out or ["Unknown"]
 
 def parse_fabric_meta(jar_path):
     with zipfile.ZipFile(jar_path) as z:
@@ -25,9 +49,7 @@ def parse_fabric_meta(jar_path):
                 "name": data.get("name", "Unknown Mod"),
                 "version": data.get("version", "1.0.0"),
                 "description": data.get("description", ""),
-                "authors": data.get("authors", ["Unknown"]),
-                "license": data.get("license", "Unknown"),
-                "loader": "fabric",
+                "authors": norm_authors(data.get("authors", [])),
             }
     return None
 
@@ -36,38 +58,34 @@ def parse_forge_meta(jar_path):
         for meta_path in ["META-INF/mods.toml", "META-INF/neoforge.mods.toml"]:
             if meta_path in z.namelist():
                 content = z.read(meta_path).decode("utf-8", errors="ignore")
-                mod_id = re.search(r'modId\s*=\s*"([^"]+)"', content)
-                mod_name = re.search(r'displayName\s*=\s*"([^"]+)"', content)
-                mod_ver = re.search(r'version\s*=\s*"([^"]+)"', content)
-                mod_auth = re.search(r'authors\s*=\s*"([^"]+)"', content)
-                mod_lic = re.search(r'license\s*=\s*"([^"]+)"', content)
-                loader = "neoforge" if "neoforge" in meta_path else "forge"
+                def grab(key):
+                    m = re.search(key + r'\s*=\s*"([^"]+)"', content)
+                    return m.group(1) if m else None
                 return {
-                    "id": mod_id.group(1) if mod_id else "unknown_mod",
-                    "name": mod_name.group(1) if mod_name else "Unknown Mod",
-                    "version": mod_ver.group(1) if mod_ver else "1.0.0",
+                    "id": grab("modId") or "unknown_mod",
+                    "name": grab("displayName") or "Unknown Mod",
+                    "version": grab("version") or "1.0.0",
                     "description": "",
-                    "authors": [mod_auth.group(1)] if mod_auth else ["Unknown"],
-                    "license": mod_lic.group(1) if mod_lic else "Unknown",
-                    "loader": loader,
+                    "authors": norm_authors(grab("authors") or []),
                 }
     return None
 
 def get_meta(jar_path):
     return parse_fabric_meta(jar_path) or parse_forge_meta(jar_path) or {
         "id": jar_path.stem, "name": jar_path.stem, "version": "1.0.0",
-        "description": "", "authors": ["Unknown"], "license": "Unknown", "loader": "unknown",
+        "description": "", "authors": ["Unknown"],
     }
 
-def detect_namespace(jar_path):
+def detect_namespaces(jar_path):
+    ns = set()
     with zipfile.ZipFile(jar_path) as z:
         for name in z.namelist():
-            if name.startswith("data/") and name.count("/") >= 2:
-                parts = name.split("/")
-                ns = parts[1]
-                if ns != "minecraft":
-                    return ns
-    return None
+            for root in ("data/", "assets/"):
+                if name.startswith(root) and name.count("/") >= 2:
+                    n = name.split("/")[1]
+                    if n not in ("minecraft", "c", "horizon"):
+                        ns.add(n)
+    return sorted(ns)
 
 def extract_resources(jar_path, dest):
     with zipfile.ZipFile(jar_path) as z:
@@ -75,7 +93,7 @@ def extract_resources(jar_path, dest):
             if name.startswith("assets/") or name.startswith("data/"):
                 new_name = name
                 for old, new in PATH_FIXES.items():
-                    new_name = new_name.replace("/" + old, "/" + new)
+                    new_name = new_name.replace(old, new)
                 target = dest / new_name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if not name.endswith("/"):
@@ -89,10 +107,11 @@ def extract_icon(jar_path, dest):
                 return
 
 def build_hmod(meta, jar_path):
-    real_ns = detect_namespace(jar_path)
-    mod_id = real_ns if real_ns else meta["id"]
+    namespaces = detect_namespaces(jar_path)
+    mod_id = namespaces[0] if namespaces else meta["id"]
     mod_id = re.sub(r'[^a-z0-9_]', '_', mod_id.lower())
-    
+    extra_ns = [n for n in namespaces if n != mod_id]
+
     build_dir = TEMP_DIR / mod_id
     if build_dir.exists():
         shutil.rmtree(build_dir)
@@ -101,53 +120,56 @@ def build_hmod(meta, jar_path):
     extract_resources(jar_path, build_dir)
     extract_icon(jar_path, build_dir)
 
-    # ФИКТИВНЫЙ ПРЕДМЕТ — чтобы Horizon распознал Content Mod
-    horizon_item_dir = build_dir / "data" / mod_id / "horizon" / "item"
-    horizon_item_dir.mkdir(parents=True, exist_ok=True)
-    (horizon_item_dir / "token.json").write_text(json.dumps({
+    # Фиктивный предмет (Content Mod обязан иметь блок или предмет)
+    item_dir = build_dir / "data" / mod_id / "horizon" / "item"
+    item_dir.mkdir(parents=True, exist_ok=True)
+    (item_dir / "token.json").write_text(json.dumps({
         "template": "minecraft:paper",
         "rarity": "common"
     }, indent=2))
-    
-    # Модель предмета (старый формат)
-    assets_item_dir = build_dir / "assets" / mod_id / "models" / "item"
-    assets_item_dir.mkdir(parents=True, exist_ok=True)
-    (assets_item_dir / "token.json").write_text(json.dumps({
+
+    model_dir = build_dir / "assets" / mod_id / "models" / "item"
+    model_dir.mkdir(parents=True, exist_ok=True)
+    (model_dir / "token.json").write_text(json.dumps({
         "parent": "minecraft:item/generated",
         "textures": {"layer0": "minecraft:item/paper"}
     }, indent=2))
 
-    # Item model definition (новый формат Horizon 26.3)
     items_dir = build_dir / "assets" / mod_id / "items"
     items_dir.mkdir(parents=True, exist_ok=True)
     (items_dir / "token.json").write_text(json.dumps({
-        "model": {
-            "type": "minecraft:model",
-            "model": f"{mod_id}:item/token"
-        }
+        "model": {"type": "minecraft:model", "model": f"{mod_id}:item/token"}
     }, indent=2))
 
-    # Название предмета
-    lang_dir = build_dir / "assets" / mod_id / "lang"
-    lang_dir.mkdir(parents=True, exist_ok=True)
-    (lang_dir / "en_us.json").write_text(json.dumps({
-        f"item.{mod_id}.token": "Crafting+ Token"
-    }, indent=2))
+    lang_path = build_dir / "assets" / mod_id / "lang" / "en_us.json"
+    lang = {}
+    if lang_path.exists():
+        try:
+            lang = json.loads(lang_path.read_text(encoding="utf-8"))
+        except Exception:
+            lang = {}
+    lang[f"item.{mod_id}.token"] = f"{meta['name']} Token"
+    lang_path.parent.mkdir(parents=True, exist_ok=True)
+    lang_path.write_text(json.dumps(lang, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    authors_toml = ", ".join(f'"{a}"' for a in meta["authors"])
-    desc_escaped = meta["description"].replace('"', '\\"').replace("\n", " ")
-
-    toml_content = f'''id = "{mod_id}"
-name = "{meta["name"]}"
-version = "{meta["version"]}"
-description = "{desc_escaped}"
-authors = [{authors_toml}]
-license = "{meta["license"]}"
-api = "0.2"
-side = "both"
-capabilities = ["registries"]
-'''
-    (build_dir / "horizon-mod.toml").write_text(toml_content)
+    # МАНИФЕСТ: ТОЛЬКО разрешённые ключи (без license!)
+    version = norm_version(meta["version"])
+    lines = [
+        f"id = {toml_str(mod_id)}",
+        f"name = {toml_str(meta['name'])}",
+        f"version = {toml_str(version)}",
+        f"description = {toml_str(meta['description'])}",
+        f"authors = {json.dumps(meta['authors'], ensure_ascii=True)}",
+        'api = "0.2"',
+        'side = "both"',
+        'capabilities = ["registries"]',
+    ]
+    if extra_ns:
+        lines.append(f"namespaces = {json.dumps(extra_ns)}")
+    manifest = "\n".join(lines) + "\n"
+    (build_dir / "horizon-mod.toml").write_text(manifest, encoding="utf-8")
+    print("=== MANIFEST ===")
+    print(manifest)
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out_path = OUTPUT_DIR / f"{mod_id}.hmod"
@@ -156,7 +178,7 @@ capabilities = ["registries"]
             for f in files:
                 fp = Path(root) / f
                 zout.write(fp, fp.relative_to(build_dir).as_posix())
-    print(f"  ✓ Created Content Mod: {out_path} (id={mod_id})")
+    print(f"  ✓ Created: {out_path}")
 
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -166,9 +188,7 @@ def main():
         return
     for jar in jars:
         print(f"\nProcessing: {jar.name}")
-        meta = get_meta(jar)
-        print(f"  Mod: {meta['name']} v{meta['version']} (id={meta['id']})")
-        build_hmod(meta, jar)
+        build_hmod(get_meta(jar), jar)
     if TEMP_DIR.exists():
         shutil.rmtree(TEMP_DIR)
     print("\nDone!")
